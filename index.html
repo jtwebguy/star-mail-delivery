@@ -752,8 +752,8 @@ function applyCoachTier(){
   coach.hp=Math.min(coach.hp,maxHp());
 }
 const SAVEK='starmail1852-v1';
-function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean)}));}catch(e){}}
-function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??1;inv=s.inv||{};coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
+function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,hired:deputies.filter(q=>!q.dead&&!q.leaving&&q.job==='hired').length,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean)}));}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??1;inv=s.inv||{};pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
 (s.fixedB||[]).forEach(i=>{const b=bridges[i];if(b&&b.broken){b.broken=false;b.fixed=true;b.breakAt=(s.gameMin||420)+(2+R()*3)*1440;buildBridge(b);}});(s.rocksGone||[]).forEach(id=>{const[i,j]=id.split(':').map(Number);const k=slides[i]&&slides[i].rocks[j];if(k&&!k.gone){k.gone=true;scene.remove(k.m);obClear([k.o]);}});(s.clearedL||[]).forEach(i=>{const l=logs[i];if(l&&!l.dead){l.dead=true;scene.remove(l.g);obClear(l.obs);}});gameMin=s.gameMin||420;return true;}catch(e){return false;}}
 
 /* ---------- HUD helpers ---------- */
@@ -814,7 +814,7 @@ const TALKS=[
   [["d","My pa drove freight in Missouri."],["g","And you drove west."]],
   [["g","Dust in my teeth again."],["d","Free supper."]],
 ];
-const NAMES={d:'DRIVER',g:'SHOTGUN',dep:'DEPUTY',bad:'ROAD AGENT',pris:'PRISONER'};
+const NAMES={d:'DRIVER',g:'SHOTGUN',dep:'DEPUTY',esc:'ESCORT',bad:'ROAD AGENT',pris:'PRISONER'};
 const bubbles=[],sayCd={},sayQ=[];let lastSay=0,chatT=18,wasNight=false;
 const bubV=new THREE.Vector3();
 function fillLine(t){const c=cargo[0];const dest=c?c.to:(lastTown?lastTown.name:'Sacramento');const d=c?TB[c.to]:null;
@@ -831,7 +831,7 @@ function say(who,key,opt){
   const kind=typeof who==='string'?who:who.kind;
   let b=bubbles.find(x=>x.who===who);
   if(!b){if(bubbles.length>=4){const o=bubbles.shift();o.el.remove();}
-    const el=document.createElement('div');el.className='bub '+(kind==='dep'?'dep':kind==='bad'?'bad':kind==='pris'?'pris':'');$('bubbles').appendChild(el);b={el,who};bubbles.push(b);}
+    const el=document.createElement('div');el.className='bub '+(kind==='dep'||kind==='esc'?'dep':kind==='bad'?'bad':kind==='pris'?'pris':'');$('bubbles').appendChild(el);b={el,who};bubbles.push(b);}
   b.el.innerHTML='<b>'+NAMES[kind]+'</b>';b.el.appendChild(document.createTextNode(text));
   b.life=2.2+text.length*0.05;
 }
@@ -922,7 +922,7 @@ function spawnGroup(type,n){
 }
 // robber gang size: 2-5 normally; with deputies aboard the gangs grow up to 15
 function gangSize(){
-  const lvl=rankIdx(),dep=deputies.filter(q=>!q.dead&&!q.leaving).length;
+  const lvl=rankIdx(),dep=deputies.filter(q=>!q.dead&&!q.leaving&&q.job!=='hired').length; // hired riders don't draw bigger gangs
   if(!dep)return 2+((R()*(2+Math.min(2,lvl/2)))|0);
   return Math.min(15,4+dep*2+((R()*4)|0)+Math.min(2,lvl>>1));
 }
@@ -1029,14 +1029,23 @@ function updNuggets(dt,t){
 
 /* ---------- mail ---------- */
 /* ---------- deputies: escort riders for valuable cargo ---------- */
-const deputies=[];let cargoId=0;
+const deputies=[];let cargoId=0,pendingHired=0;
 const DSLOTS=[[Math.PI/2,7],[-Math.PI/2,7],[Math.PI*0.82,10],[-Math.PI*0.82,10]];
-function makeDeputy(){
+function makeDeputy(hired){
   const mats=[];const M=c=>{const m=new THREE.MeshLambertMaterial({color:c});mats.push(m);return m;};
   const g=new THREE.Group();const h=makeHorse(M,[0x8a5a32,0x6b4a2c,0xd8d0c0][(R()*3)|0],0x2a1a10);g.add(h.g);
-  const p=person(M,0x2c3e5a,0xb8a27a,g,0,3.0,-0.2);box(0.2,0.2,0.06,M(0xe8b43a),0.22,0.75,0.3,p); // tin star
+  const p=person(M,hired?0x7a5a3a:0x2c3e5a,hired?0x1a120c:0xb8a27a,g,0,3.0,-0.2);if(!hired)box(0.2,0.2,0.06,M(0xe8b43a),0.22,0.75,0.3,p); // tin star
   box(0.15,0.15,1.4,M(0x222222),0.5,0.7,0.6,p);
-  scene.add(g);return{kind:'dep',g,mats,legs:h.legs,x:0,z:0,a:0,v:0,hp:60,cool:1+R(),phase:R()*6,dead:false,deadT:0,leaving:false,flash:0};
+  scene.add(g);return{kind:hired?'esc':'dep',g,mats,legs:h.legs,x:0,z:0,a:0,v:0,hp:60,cool:1+R(),phase:R()*6,dead:false,deadT:0,leaving:false,flash:0};
+}
+const activeRiders=()=>deputies.filter(q=>!q.dead&&!q.leaving).length;
+const HIRE_COST=60;
+function hireEscort(quiet){ // a rider you pay for: stays until shot down or the coach is wrecked
+  if(activeRiders()>=4)return false;const q=makeDeputy(true);q.job='hired';
+  const used=new Set(deputies.filter(d=>!d.dead&&!d.leaving).map(d=>d.slot));let si=0;while(used.has(si))si++;q.slot=si%4;
+  const[sa,sr]=DSLOTS[q.slot];q.x=coach.x+Math.sin(coach.a+sa)*sr;q.z=coach.z+Math.cos(coach.a+sa)*sr;q.a=coach.a;deputies.push(q);
+  if(!quiet){toast('AN ESCORT RIDER JOINS YOU ('+activeRiders()+'/4)','good');sayLater(0.8,q,'x',{cd:0,text:pick(['I\'ll watch your back.','Pay\'s fair. Let\'s ride.','Point me at trouble.'])});}
+  return true;
 }
 function hireDeputies(c){
   const active=deputies.filter(q=>!q.dead&&!q.leaving).length;const n=Math.min(c.escort,4-active);
@@ -1107,6 +1116,7 @@ let lastRank=0;function checkRank(){const r=rankIdx();if(r>lastRank){lastRank=r;
 /* ---------- post office UI ---------- */
 const SHOP=[
   {k:'cart',n:'.44 CARTRIDGES ×24',p:()=>12,buy:()=>W.revolver.res+=24},
+  {k:'escort',n:()=>'HIRE AN ESCORT RIDER<br><span class="muted">RIDES WITH YOU UNTIL SHOT DOWN · '+activeRiders()+'/4 RIDING</span>',p:()=>HIRE_COST,buy:()=>{hireEscort();},off:()=>activeRiders()>=4},
   {k:'dyn',n:'DYNAMITE · 1 STICK',p:()=>25,buy:()=>W.dynamite.mag++,off:()=>W.dynamite.mag>=W.dynamite.cap},
   {k:'shell',n:'BUCKSHOT SHELLS ×10',p:()=>12,buy:()=>W.shotgun.res+=10},
   {k:'fix',n:'WHEELWRIGHT REPAIR',p:()=>Math.ceil((maxHp()-coach.hp)*1.2),buy:()=>coach.hp=maxHp(),off:()=>coach.hp>=maxHp()},
@@ -1166,7 +1176,7 @@ function renderPO(){
   $('jobs').innerHTML=h||'<li><div>NO MORE MAIL TODAY.</div></li>';
   $('sackNote').textContent='MAIL SACKS: '+slotsUsed()+' / '+cap()+(cargo.length?' · ABOARD: '+cargo.map(c=>c.to.toUpperCase()).join(', '):'');
   let s='';
-  SHOP.forEach((it,i)=>{const off=it.off&&it.off();const lk=!off&&it.lock?it.lock():'';const p=it.p();const nm=typeof it.n==='function'?it.n():it.n;s+=`<li><div>${nm}<br><span class="muted">${off?(it.k==='fix'?'COACH IS SOUND':(it.k==='rest'||it.k==='relay')?'THE TEAM IS FRESH':it.k==='coach'?'YOU DRIVE THE BEST':it.k==='dyn'?'YOU CARRY 3, THE MOST':'BOUGHT'):lk?'<span class="warn">'+lk+'</span>':'$'+p}</span></div><button class="btn sm" data-shop="${i}" ${off||lk||money<p?'disabled':''}>BUY</button></li>`;});
+  SHOP.forEach((it,i)=>{const off=it.off&&it.off();const lk=!off&&it.lock?it.lock():'';const p=it.p();const nm=typeof it.n==='function'?it.n():it.n;s+=`<li><div>${nm}<br><span class="muted">${off?(it.k==='fix'?'COACH IS SOUND':(it.k==='rest'||it.k==='relay')?'THE TEAM IS FRESH':it.k==='coach'?'YOU DRIVE THE BEST':it.k==='dyn'?'YOU CARRY 3, THE MOST':it.k==='escort'?'FOUR RIDERS ALREADY':'BOUGHT'):lk?'<span class="warn">'+lk+'</span>':'$'+p}</span></div><button class="btn sm" data-shop="${i}" ${off||lk||money<p?'disabled':''}>BUY</button></li>`;});
   $('shop').innerHTML=s;
   renderInvest();
 }
@@ -1601,7 +1611,7 @@ function updObstacles(){
   for(const b of bridges){if(!b.broken)continue;const d=Math.hypot(b.x-coach.x,b.z-coach.z);if(d<110&&ahead(b.x,b.z,d)&&now-b.warned>20000){b.warned=now;toast('BRIDGE OUT AHEAD! FORD THE CREEK OR STOP TO REPAIR IT','bad');say('d','bridge',{cd:10});}}
   for(const l of logs){if(l.sprung||l.dead)continue;const d=Math.hypot(l.x-coach.x,l.z-coach.z);
     if(d<30&&!ahead(l.x,l.z,d)){l.sprung=true;continue;} // passed it or it's off to the side: stay quiet
-    if(d<90&&ahead(l.x,l.z,d)&&roadDistAt(l.x,l.z)<9&&RD(coach.x,coach.z)<14){l.sprung=true;if(l.ambush&&playTime>15&&!attackActive()){const n=deputies.some(q=>!q.dead&&!q.leaving)?Math.min(15,gangSize()):2+((R()*2)|0);for(let i=0;i<n;i++){const e=makeEnemy('robber');const sd=i%2?1:-1;e.x=l.x+Math.cos(coach.a)*sd*30+(R()-0.5)*10;e.z=l.z-Math.sin(coach.a)*sd*30+(R()-0.5)*10;e.a=Math.atan2(coach.x-e.x,coach.z-e.z);e.slot=[Math.PI/2,-Math.PI/2,Math.PI*0.78][i%3];e.slotR=R()*6;enemies.push(e);}toast('AMBUSH AT THE DEADFALL!','bad');say(enemies[enemies.length-1],'robber_yell',{cd:0,text:'Surprise!'});sayLater(1.2,'d','raid_robber',{cd:0});SFX.enemyShot(30);}
+    if(d<90&&ahead(l.x,l.z,d)&&roadDistAt(l.x,l.z)<9&&RD(coach.x,coach.z)<14){l.sprung=true;if(l.ambush&&playTime>15&&!attackActive()){const n=deputies.some(q=>!q.dead&&!q.leaving&&q.job!=='hired')?Math.min(15,gangSize()):2+((R()*2)|0);for(let i=0;i<n;i++){const e=makeEnemy('robber');const sd=i%2?1:-1;e.x=l.x+Math.cos(coach.a)*sd*30+(R()-0.5)*10;e.z=l.z-Math.sin(coach.a)*sd*30+(R()-0.5)*10;e.a=Math.atan2(coach.x-e.x,coach.z-e.z);e.slot=[Math.PI/2,-Math.PI/2,Math.PI*0.78][i%3];e.slotR=R()*6;enemies.push(e);}toast('AMBUSH AT THE DEADFALL!','bad');say(enemies[enemies.length-1],'robber_yell',{cd:0,text:'Surprise!'});sayLater(1.2,'d','raid_robber',{cd:0});SFX.enemyShot(30);}
       else{toast('TREE DOWN ACROSS THE ROAD','info');say('d','log',{cd:8});if(l.ambush)sayLater(1.8,'g','ambush_hint',{cd:20,chance:0.5});}}}
 }
 function updTowns(dt){
@@ -1716,6 +1726,7 @@ function begin(){
   $('title').hidden=true;$('hud').hidden=false;state='play';curTown=null;sinceTown=0;camera.position.set(coach.x-Math.sin(coach.a)*camDist,coach.y+14,coach.z-Math.cos(coach.a)*camDist);
   if(isTouch){document.body.classList.add('touch');$('touch').hidden=false;}else $('xh').hidden=false;
   let seen=false;try{seen=localStorage.getItem(SAVEK+'-tut')==='1';}catch(_){}
+  for(let i=0;i<pendingHired;i++)hireEscort(true);if(pendingHired)toast(pendingHired+' ESCORT RIDER'+(pendingHired>1?'S':'')+' RIDING WITH YOU','info');pendingHired=0;
   if(!seen)startTutorial();else toast('LOAD MAIL AT THE STAR, THEN HIT THE ROAD','info');
 }
 $('startBtn').onclick=begin;

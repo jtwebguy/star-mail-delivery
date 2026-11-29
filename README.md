@@ -59,5 +59,6 @@ Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/R
   | Treasure coach (iron-plated) | 6 | 30 / 43 | 10 | 180 | Whip rank + $1,200 |
 
 - Investments: buy a stake in each town's business (a sawmill in Coloma, a quartz mill in Grass Valley, a saloon in Sonora...). Up to 3 stakes per town; each earns money every game day, which waits in that town (up to 2 days' worth) and is collected when you arrive
+- Hired escorts: pay $60 at any post office for an escort rider, up to 4 at once. They ride beside the coach, shoot threats and keep robbers from looting, and stay with you between deliveries until shot down or the coach is wrecked. Unlike escort-job deputies they don't slow the coach or draw bigger gangs
 - Store: ammunition, wheelwright repairs, livery rest, fresh relay teams and oats
 - Progress saved in the browser
