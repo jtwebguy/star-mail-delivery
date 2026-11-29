@@ -54,9 +54,9 @@ body.touch #bridgeAsk{bottom:calc(236px + env(safe-area-inset-bottom,0px))}
 #tut{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(520px,calc(100vw - 32px));display:grid;gap:6px;z-index:2;border-color:var(--brass)}
 #tutText{color:var(--paper);line-height:1.8}
 @media (max-width:640px){#tut{top:calc(150px + env(safe-area-inset-top,0px))}}
-.bub{position:fixed;left:0;top:0;max-width:190px;padding:5px 7px;background:var(--paper);color:#1a0f08;border:2px solid #000;box-shadow:2px 2px 0 #0008;font-size:8px;line-height:1.5;pointer-events:none;white-space:normal;text-align:center;animation:bin .18s steps(2)}
-.bub::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-5px;border:5px solid transparent;border-top-color:#000;border-bottom:0}
-.bub.dep{background:#d7e6f7}.bub.bad{background:#f3c9b8}.bub.pris{background:#d9d2c3}
+.bub{position:fixed;left:0;top:0;max-width:190px;padding:5px 7px;background:rgba(243,226,179,0.72);color:#1a0f08;border:2px solid rgba(0,0,0,0.55);box-shadow:2px 2px 0 #0004;font-size:8px;line-height:1.5;pointer-events:none;white-space:normal;text-align:center;animation:bin .18s steps(2)}
+.bub::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-5px;border:5px solid transparent;border-top-color:rgba(0,0,0,0.55);border-bottom:0}
+.bub.dep{background:rgba(215,230,247,0.72)}.bub.bad{background:rgba(243,201,184,0.72)}.bub.pris{background:rgba(217,210,195,0.72)}
 .bub b{display:block;font-weight:normal;font-size:6px;color:#5a3720;letter-spacing:1px}
 @keyframes bin{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.bub{animation:none}}
@@ -355,20 +355,22 @@ const vcol=new Float32Array(NX*NZ*3);
   for(let iz=0;iz<NZ-1;iz++)for(let ix=0;ix<NX-1;ix++){const i=iz*NX+ix;idx[p++]=i;idx[p++]=i+NX;idx[p++]=i+1;idx[p++]=i+1;idx[p++]=i+NX;idx[p++]=i+NX+1;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(vcol,3));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
   // one color and one normal per grid square, looked up in the fragment shader, so faces read as square tiles
-  const CW=NX-1,CH=NZ-1,cn=new Uint8Array(CW*CH*4),cc=new Uint8Array(CW*CH*4);
+  const TSUB=2,TS=CELL/TSUB; // tile size in world units
+  const CW=(NX-1)*TSUB,CH=(NZ-1)*TSUB,cn=new Uint8Array(CW*CH*4),cc=new Uint8Array(CW*CH*4);
   for(let iz=0;iz<CH;iz++)for(let ix=0;ix<CW;ix++){
-    const i=iz*NX+ix,h00=heights[i],h10=heights[i+1],h01=heights[i+NX],h11=heights[i+NX+1];
-    let nx=-((h10+h11)-(h00+h01))/(2*CELL),nz=-((h01+h11)-(h00+h10))/(2*CELL),ny=1;const l=Math.hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l;
+    const x0=X0+ix*TS,z0=Z0+iz*TS,h00=H(x0,z0),h10=H(x0+TS,z0),h01=H(x0,z0+TS),h11=H(x0+TS,z0+TS);
+    let nx=-((h10+h11)-(h00+h01))/(2*TS),nz=-((h01+h11)-(h00+h10))/(2*TS),ny=1;const l=Math.hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l;
     const o=(iz*CW+ix)*4;cn[o]=(nx*0.5+0.5)*255;cn[o+1]=(ny*0.5+0.5)*255;cn[o+2]=(nz*0.5+0.5)*255;cn[o+3]=255;
-    cc[o]=Math.min(255,vcol[i*3]*255);cc[o+1]=Math.min(255,vcol[i*3+1]*255);cc[o+2]=Math.min(255,vcol[i*3+2]*255);cc[o+3]=255;
+    const vi=Math.min(NZ-1,Math.round((iz+0.5)/TSUB))*NX+Math.min(NX-1,Math.round((ix+0.5)/TSUB));const k=((ix+iz)&1)?1:0.94;
+    cc[o]=Math.min(255,vcol[vi*3]*255*k);cc[o+1]=Math.min(255,vcol[vi*3+1]*255*k);cc[o+2]=Math.min(255,vcol[vi*3+2]*255*k);cc[o+3]=255;
   }
   const mkTex=a=>{const t=new THREE.DataTexture(a,CW,CH,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;};
   const nTex=mkTex(cn),cTex=mkTex(cc);
   const tm=new THREE.MeshPhongMaterial({color:0xffffff,shininess:0,specular:0x000000});
   tm.onBeforeCompile=sh=>{
-    sh.uniforms.cellN={value:nTex};sh.uniforms.cellC={value:cTex};sh.uniforms.cellOrg={value:new THREE.Vector4(X0,Z0,CELL*CW,CELL*CH)};
+    sh.uniforms.cellN={value:nTex};sh.uniforms.cellC={value:cTex};sh.uniforms.cellOrg={value:new THREE.Vector4(X0,Z0,TS*CW,TS*CH)};
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWXZ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWXZ=(modelMatrix*vec4(transformed,1.0)).xz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWXZ;uniform sampler2D cellN;uniform sampler2D cellC;uniform vec4 cellOrg;\nvec2 cellUV(){return (floor((vWXZ-cellOrg.xy)/'+CELL.toFixed(1)+')+0.5)/vec2('+CW.toFixed(1)+','+CH.toFixed(1)+');}')
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWXZ;uniform sampler2D cellN;uniform sampler2D cellC;uniform vec4 cellOrg;\nvec2 cellUV(){return (floor((vWXZ-cellOrg.xy)/'+TS.toFixed(1)+')+0.5)/vec2('+CW.toFixed(1)+','+CH.toFixed(1)+');}')
       .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=texture2D(cellC,cellUV()).rgb;')
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize((viewMatrix*vec4(texture2D(cellN,cellUV()).rgb*2.0-1.0,0.0)).xyz);');
   };
