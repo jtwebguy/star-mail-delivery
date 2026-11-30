@@ -144,8 +144,8 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
       <div><span>Set course (the coach drives itself)</span><b>N / CLICK MINIMAP</b></div>
       <div><span>Head for the next delivery</span><b>ENTER</b></div>
       <div><span>Hold / move on · brake</span><b>X · S</b></div>
-      <div><span>Turn the view</span><b>RIGHT-DRAG / CURSOR AT EDGE</b></div>
-      <div><span>Recenter view</span><b>C</b></div>
+      <div><span>Turn the view</span><b>MOVE THE MOUSE</b></div>
+      <div><span>Lock / free the view</span><b>C</b></div>
       <div><span>Steer yourself (cancels course)</span><b>W A D</b></div>
       <div><span>Whip the team</span><b>SHIFT</b></div>
       <div><span>Rest the team</span><b>STOP (FASTER IN TOWN)</b></div>
@@ -485,7 +485,7 @@ const starTex=nearest(new THREE.CanvasTexture(starCanvas()));
       box(w+0.4,0.3,3,lam(0x6b4a2c),0,0.15,d/2+1.8,bgrp); // boardwalk
       const rr=(w/1.732)*1.08;const roof=new THREE.Mesh(new THREE.CylinderGeometry(rr,rr,d+0.6,3),lam(roofs[(rnd()*roofs.length)|0]));roof.rotation.x=-Math.PI/2;roof.scale.set(1,1,0.5);
       roof.position.set(0,h+rr*0.25,0);bgrp.add(roof);
-      buildings.push({x:bx,z:bz,c:Math.cos(ry),s:Math.sin(ry),hw:Math.max(1,w/2-0.6),hd:Math.max(1,d/2-0.8)});
+      buildings.push({x:bx,z:bz,c:Math.cos(ry),s:Math.sin(ry),hw:Math.max(1,w/2-0.6),hd:Math.max(1,d/2-0.8),vw:w/2+1.2,vd:d/2+3.5,top:tw.h+h+4+rr*0.8});
       if(isPO){
         poDone=true;
         box(2.2,2.2,0.3,lam(0xe8b43a),0,h+1.2,d/2+0.6,bgrp);
@@ -1212,7 +1212,7 @@ addEventListener('keydown',e=>{
   if(state==='play'){
     if(k==='1')swapTo('revolver');if(k==='2')swapTo('shotgun');if(k==='3'||k==='g')swapTo('dynamite');if(k==='q')swapTo(nextW());
     if(k==='r')startReload();if(k==='e'&&curTown&&Math.abs(coach.v)<9)openPO();
-    if(k==='c'){camYaw=coach.a;camPitch=0.4;}
+    if(k==='c'){viewFree=!viewFree;toast(viewFree?'THE VIEW FOLLOWS THE MOUSE':'VIEW LOCKED BEHIND THE COACH','info');}
     if(k==='enter'){const t=nextDelivery();if(t)setCourse(t);else toast('NO MAIL ABOARD. PICK A TOWN ON THE MAP (N)','info');}
     if(k==='x'&&AP.dest){AP.hold=!AP.hold;toast(AP.hold?'HOLDING HERE':'MOVING ON','info');}
     if(k==='h'&&AP.ask)fordCreek();
@@ -1233,7 +1233,7 @@ addEventListener('mousemove',e=>{mouse.inside=true;
   const xh=$('xh');
   if(document.pointerLockElement===gl){camYaw-=e.movementX*0.0032;camPitch=clamp(camPitch+e.movementY*0.0025,0.05,1.3);mouse.x=innerWidth/2;mouse.y=innerHeight/2;return;}
   mouse.x=e.clientX;mouse.y=e.clientY;
-  if(mouse.rdrag){camYaw-=(e.clientX-mouse.lx)*0.008;mouse.lx=e.clientX;lastTurn=performance.now();}
+  mouse.seen=true;
 });
 function unlockMouse(){try{if(document.pointerLockElement)document.exitPointerLock();}catch(_){}}
 let lockHinted=false;
@@ -1665,7 +1665,7 @@ const TSTEPS=[
   {text:()=>T('Welcome to Sacramento, driver. The post office is under the gold star. Stop the coach in town and press E.','Welcome to Sacramento, driver. The post office is under the gold star. Tap POST.'),done:()=>state==='panel'},
   {text:()=>'Take a mail job with TAKE. The pay, distance and deadline are listed. Gold dust and escort jobs pay more but draw robbers.',done:()=>cargo.length>0},
   {text:()=>T('Close the post office with E (or HIT THE TRAIL). The coach drives itself to the town you are carrying mail to.','Close the post office. The coach drives itself to the town you are carrying mail to.'),done:()=>state==='play'&&!!AP.dest&&Math.abs(coach.v)>4},
-  {text:()=>T('Turn the view: right-drag, or hold the cursor near the left or right edge of the screen.','Turn the view with LEFT and RIGHT while en route.'),hint:()=>T('The view drifts back behind the coach on its own. C recenters it.',''),done:()=>Math.abs(angDiff(TUT.mark.yaw??camYaw,camYaw))>1.2},
+  {text:()=>T('Move the mouse left and right to swing the view around the coach. Up and down raises and lowers it.','Turn the view with LEFT and RIGHT while en route.'),hint:()=>T('Cursor in the middle keeps the view behind the coach. C locks or frees the view.',''),done:()=>Math.abs(angDiff(TUT.mark.yaw??camYaw,camYaw))>1.2},
   {text:()=>T('You ride shotgun. Your gun aims itself at the nearest threat: just click to fire. Tab switches target. 1 revolver, 2 shotgun, 3 dynamite, R to reload. Try a shot now.','You ride shotgun. GUN switches weapons and FIRE shoots the nearest threat. Try a shot now.'),done:()=>TUT.mark.shot},
   {text:()=>T('Press N to open the map. Click any town to change course. Enter heads for your nearest delivery.','Tap the minimap to open the map. Tap any town to change course.'),done:()=>state==='map'},
   {text:()=>T('Watch the bars: COACH is damage, WIND is for whipping (Shift), FATIGUE slows the team and spoils your aim. X holds the coach to rest.','Watch the bars: COACH is damage, WIND is for whipping, FATIGUE slows the team and spoils your aim. GO holds the coach to rest.'),wait:9},
@@ -1716,18 +1716,27 @@ function updSky(){
   lanternLight.intensity=(1-dayF)*2.2;stars.material.opacity=1-dayF;stars.position.copy(camera.position);
 }
 // orbit camera: the view circles the coach and always faces where you aim
-let camPitch=0.4,lastTurn=0;const locked=()=>document.pointerLockElement===gl;
+let camPitch=0.4,viewFree=true;const locked=()=>document.pointerLockElement===gl;
+function insideBuilding(x,z,y){
+  for(const b of buildings){const dx=x-b.x,dz=z-b.z;if(Math.abs(dx)>25||Math.abs(dz)>25||y>b.top)continue;const lx=dx*b.c-dz*b.s,lz=dx*b.s+dz*b.c;if(Math.abs(lx)<b.vw&&Math.abs(lz)<b.vd)return true;}
+  return false;
+}
 function updCamera(dt){
   if(isTouch){
     if(AP.dest&&TC.left)camOff+=1.6*dt;else if(AP.dest&&TC.right)camOff-=1.6*dt;
     camYaw+=angDiff(camYaw,coach.a+camOff)*Math.min(1,dt*2);
-  }else if(state==='play'&&!mouse.rdrag){ // hold the cursor near the left/right edge to turn the view
-    const nx=(mouse.x/innerWidth-0.5)*2;if(Math.abs(nx)>0.7&&mouse.inside){camYaw-=Math.sign(nx)*((Math.abs(nx)-0.7)/0.3)*2.2*dt;lastTurn=performance.now();}
-    else if(!mouse.rdrag&&performance.now()-lastTurn>2500)camYaw+=angDiff(camYaw,coach.a)*Math.min(1,dt*1.2); // drift back behind the coach
+  }else if(state==='play'){ // the cursor's place on screen sets the view: middle = behind the coach, edges = all the way round
+    let off=0,pt=0.4;
+    if(viewFree&&mouse.seen){const nx=clamp((mouse.x/innerWidth-0.5)*2,-1,1),ny=clamp(mouse.y/innerHeight,0,1);
+      off=Math.abs(nx)<0.06?0:-Math.sign(nx)*(Math.abs(nx)-0.06)/0.94*Math.PI;pt=0.06+ny*0.8;}
+    camYaw+=angDiff(camYaw,coach.a+off)*Math.min(1,dt*6);camPitch=lerp(camPitch,pt,Math.min(1,dt*6));
   }
   const cp=Math.cos(camPitch),sp=Math.sin(camPitch);
-  const cx=coach.x-Math.sin(camYaw)*camDist*cp,cz=coach.z-Math.cos(camYaw)*camDist*cp;
-  let cy=coach.y+4+camDist*sp;const gh=H(cx,cz)+3;if(cy<gh)cy=gh;
+  // pull the camera in toward the coach if a building stands between them
+  let dist=camDist;
+  for(let f=0.25;f<=1.001;f+=0.075){const d=camDist*f,px=coach.x-Math.sin(camYaw)*d*cp,pz=coach.z-Math.cos(camYaw)*d*cp,py=coach.y+4+d*sp;if(insideBuilding(px,pz,py)){dist=Math.max(6,camDist*(f-0.075));break;}}
+  const cx=coach.x-Math.sin(camYaw)*dist*cp,cz=coach.z-Math.cos(camYaw)*dist*cp;
+  let cy=coach.y+4+dist*sp;const gh=H(cx,cz)+3;if(cy<gh)cy=gh;
   tmpV.set(cx,cy,cz);camera.position.lerp(tmpV,Math.min(1,dt*10));
   const lookY=coach.y+6-Math.max(0,camPitch-0.4)*8; // tilting the view down brings the crosshair onto the ground near the coach
   camera.lookAt(coach.x+Math.sin(camYaw)*14,lookY,coach.z+Math.cos(camYaw)*14);
