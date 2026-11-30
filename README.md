@@ -35,7 +35,7 @@ Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/R
 ## Features
 
 - Tutorial: a short guided first run (post office, taking mail, setting off, looking around, shooting, the map, the bars). Skippable, and replayable from the title screen
-- Autopilot: the coach plans the shortest road route to the town you choose, steers around logs, rocks and barricades, and stops on arrival. At a washed-out bridge it stops and asks whether to repair it for pay or ford the creek
+- Autopilot: the coach plans the shortest road route to the town you choose, steers around logs, rocks and barricades, and stops on arrival. If a fallen log or rockslide leaves no way around, it stops short, locks the crosshair onto the obstacle so you can shoot the log or blast the rocks, or offers to find another road. At a washed-out bridge it stops and asks whether to repair it for pay or ford the creek
 - Orbit camera: the view circles the coach and always faces where you aim
 - Wide terrain map (about 6,100 × 8,100 units) with towns placed from real latitude and longitude, long winding roads, the Sacramento River and Sierra snowfields
 - Road hazards: deadfall logs across the road (some hide a robber ambush), rockslides in the mountains, and creek bridges, some washed out so you must ford the creek. Bridges wash out again over time: repaired ones after 2-5 game days, intact ones every so often (never more than 14 out at once, and never one you're about to cross)
