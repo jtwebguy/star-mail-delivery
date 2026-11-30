@@ -99,7 +99,7 @@ h3{margin:0 0 8px;font-size:10px;color:var(--sage);letter-spacing:1px}
 #touch button.hot{background:#7a1f17cc;border-color:var(--blood)}
 body.touch #bl,body.touch #br{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
-body.touch #xh{display:none}
+body.touch #xh:not(.on):not(.obs){display:none} /* phones: crosshair only when something is targeted */
 @media (max-width:640px){
   html,body{font-size:8px}
   #mini{width:96px;height:127px}
@@ -1134,7 +1134,7 @@ const SHOP=[
 function openPO(){unlockMouse();
   if(!curTown)return;state='panel';$('po').hidden=false;$('xh').hidden=true;renderPO();setTimeout(()=>$('closePO').focus(),0);save();
 }
-function closePO(){$('po').hidden=true;state='play';if(!document.body.classList.contains('touch'))$('xh').hidden=false;}
+function closePO(){$('po').hidden=true;state='play';$('xh').hidden=false;}
 /* ---------- investments: buy into a town business, collect its earnings when you visit ---------- */
 const BIZ={'Sacramento':['RIVER LANDING',450],'Auburn':['LIVERY STABLE',300],'Grass Valley':['QUARTZ MILL',400],'Nevada City':['ASSAY OFFICE',350],'Downieville':['MINERS\' HOTEL',300],
   'Coloma':['SAWMILL',300],'Placerville':['HANGTOWN HOTEL',350],'Jackson':['GENERAL STORE',300],'Columbia':['EXPRESS OFFICE',400],'Sonora':['SALOON',350],
@@ -1199,7 +1199,7 @@ function wreck(){unlockMouse();clearCourse();
   $('wreckText').textContent=`${lost?lost+' sack'+(lost>1?'s':'')+' of mail lost. ':''}A freight wagon hauled you to ${best.name}, and the wheelwright charged $${fee} to set her right.`;
   $('wreck').hidden=false;$('xh').hidden=true;coach._respawn=best;SFX.bad();
 }
-$('wreckBtn').onclick=()=>{const t=coach._respawn;placeCoach(t);coach.hp=maxHp();coach.st=100;coach.fat=0;enemies.forEach(e=>scene.remove(e.g));enemies.length=0;$('wreck').hidden=true;state='play';if(!document.body.classList.contains('touch'))$('xh').hidden=false;save();};
+$('wreckBtn').onclick=()=>{const t=coach._respawn;placeCoach(t);coach.hp=maxHp();coach.st=100;coach.fat=0;enemies.forEach(e=>scene.remove(e.g));enemies.length=0;$('wreck').hidden=true;state='play';$('xh').hidden=false;save();};
 function placeCoach(t){coach.x=t.x;coach.z=t.z;coach.a=t.dirA||0;coach.v=0;camYaw=coach.a;camOff=0;}
 
 /* ---------- input ---------- */
@@ -1270,7 +1270,7 @@ function drawBigMap(){
   const[x,y]=P(coach.x,coach.z);bctx.save();bctx.translate(x,y);bctx.rotate(-coach.a+Math.PI);bctx.fillStyle='#fff';bctx.strokeStyle='#000';bctx.lineWidth=2;bctx.beginPath();bctx.moveTo(0,-9);bctx.lineTo(6,7);bctx.lineTo(-6,7);bctx.closePath();bctx.stroke();bctx.fill();bctx.restore();
 }
 function openMap(){if(state!=='play')return;unlockMouse();state='map';$('bigmap').hidden=false;$('xh').hidden=true;mouse.down=false;drawBigMap();}
-function closeMap(){if(state!=='map')return;$('bigmap').hidden=true;state='play';if(!document.body.classList.contains('touch'))$('xh').hidden=false;}
+function closeMap(){if(state!=='map')return;$('bigmap').hidden=true;state='play';$('xh').hidden=false;}
 $('mini').addEventListener('click',e=>{e.stopPropagation();openMap();});
 $('closeMap').addEventListener('click',closeMap);
 $('bigmap').addEventListener('click',e=>{if(e.target.id==='bigmap')closeMap();});
@@ -1288,7 +1288,7 @@ function setPause(p){if(p){unlockMouse();state='paused';$('pause').hidden=false;
 $('resumeBtn').onclick=()=>setPause(false);
 document.querySelectorAll('#touch button').forEach(b=>{
   const t=b.dataset.t;
-  const on=e=>{e.preventDefault();auInit();TC[t]=true;b.style.filter='brightness(1.6)';
+  const on=e=>{e.preventDefault();auInit();TC[t]=true;if(t==='fire')mouse.click=0.25; /* a quick tap still fires */b.style.filter='brightness(1.6)';
     if(t==='swap')swapTo(nextW());if(t==='reload')startReload();if(t==='look')camOff=Math.abs(camOff)>1?0:Math.PI;
     if(t==='gas'){if(AP.dest){AP.hold=!AP.hold;toast(AP.hold?'HOLDING HERE':'MOVING ON','info');}else{const tt=nextDelivery();if(tt)setCourse(tt);else openMap();}}
     if(t==='post'&&curTown&&state==='play')openPO();if(t==='pause')setPause(state!=='paused');if(t==='music')AU.musicOn=!AU.musicOn;};
@@ -1309,7 +1309,11 @@ function terrainHit(o,d,maxT,step){for(let t=2;t<maxT;t+=step){const x=o.x+d.x*t
 function computeAim(){
   aimEnemy=null;const mz=muzzle();
   if(isTouch){let bd=1e9;for(const e of enemies){if(e.dead)continue;const d=Math.hypot(e.x-coach.x,e.z-coach.z);if(d<W[wcur].range&&d<bd){bd=d;aimEnemy=e;}}
-    aimObs=false;if(aimEnemy)enemyC(aimEnemy,aimPt);else if(AP.block){blockTarget(AP.block,aimPt);aimObs=true;}else aimPt.set(coach.x+Math.sin(coach.a)*40,coach.y+3,coach.z+Math.cos(coach.a)*40);return;}
+    aimObs=false;if(aimEnemy)enemyC(aimEnemy,aimPt);
+    else{const ob=AP.block||(!dangerNear()?nearObstacle(45):null); // no threats around: lock onto a log or rockslide nearby
+      if(ob){blockTarget(ob,aimPt);aimObs=true;if(ob.kind==='rocks'&&wcur!=='dynamite'&&W.dynamite.mag>0)toastOnce('rockhint','ROCKS NEED DYNAMITE: TAP GUN TO SWITCH');}
+      else aimPt.set(coach.x+Math.sin(coach.a)*40,coach.y+3,coach.z+Math.cos(coach.a)*40);}
+    return;}
   const sw=REDUCED?0:Math.max(0,coach.fat-30)*0.9,tt=performance.now()/1000;swayX=Math.sin(tt*1.7)*sw+Math.sin(tt*3.1)*sw*0.4;swayY=Math.cos(tt*1.3)*sw*0.7;
   ndc.set((mouse.x+swayX)/innerWidth*2-1,-((mouse.y+swayY)/innerHeight)*2+1);ray.setFromCamera(ndc,camera);
   const o=ray.ray.origin,d=ray.ray.direction;let bt=1e9;
@@ -1462,6 +1466,14 @@ function findBlock(r){
   return null;
 }
 const DETOUR_LANES=(()=>{const a=[];for(let o=4;o<=22;o+=1.5)a.push(o,-o);return a;})();
+const dangerNear=()=>enemies.some(e=>!e.dead&&Math.hypot(e.x-coach.x,e.z-coach.z)<120);
+function nearObstacle(range){ // nearest live log or rockslide within range
+  let best=null,bd=range;
+  for(const l of logs){if(l.dead)continue;const d=Math.hypot(l.x-coach.x,l.z-coach.z);if(d<bd){bd=d;best={kind:'log',ref:l,x:l.x,z:l.z};}}
+  for(const sl of slides){if(!sl.rocks.some(k=>!k.gone))continue;const d=Math.hypot(sl.x-coach.x,sl.z-coach.z);if(d<bd){bd=d;best={kind:'rocks',ref:sl,x:sl.x,z:sl.z};}}
+  return best;
+}
+const onceT={};function toastOnce(k,msg){const n=performance.now();if(onceT[k]&&n-onceT[k]<20000)return;onceT[k]=n;toast(msg,'info');}
 function nearBlocker(){ // a log or rockslide right next to a wedged coach
   for(const l of logs)if(!l.dead&&Math.hypot(l.x-coach.x,l.z-coach.z)<30)return{kind:'log',ref:l,x:l.x,z:l.z};
   for(const sl of slides)if(sl.rocks.some(k=>!k.gone)&&Math.hypot(sl.x-coach.x,sl.z-coach.z)<30)return{kind:'rocks',ref:sl,x:sl.x,z:sl.z};
@@ -1748,8 +1760,9 @@ function updHUD(){
   if(txtCache.get('cargo')!==ck){txtCache.set('cargo',ck);$('cargo').innerHTML=(cargo.length?`<li><span>SACKS ${slotsUsed()}/${cap()}</span></li>`+cargo.map(c=>{const left=c.deadline-gameMin;return `<li class="${left<0?'late':''}${c.gold?' gold':''}"><span>${c.type} → ${c.to.toUpperCase()}</span><span>${fmtLeft(left)}</span></li>`;}).join(''):`<li><span>SACKS EMPTY (0/${cap()})</span></li>`)+(escorting()?`<li class="gold"><span>ESCORT: ${nDep} DEPUT${nDep===1?'Y':'IES'}</span><span>-10% SPEED</span></li>`:'');}
   const tgt=AP.dest||(cargo.length?TB[cargo[0].to]:null);
   if(tgt){const ang=Math.atan2(tgt.x-coach.x,tgt.z-coach.z);const rel=angDiff(camYaw,ang);$('arrow').style.transform='rotate('+(-rel)+'rad)';setT($('tgt'),(AP.dest?(AP.hold?'HOLDING · ':AP.ask?'BRIDGE OUT · ':'EN ROUTE · '):'NO COURSE · ')+tgt.name.toUpperCase()+' · '+(Math.hypot(tgt.x-coach.x,tgt.z-coach.z)*MI).toFixed(1)+' MI');}
-  else{$('arrow').style.transform='rotate(0rad)';setT($('tgt'),curTown?'PICK UP MAIL AT THE STAR':'NO COURSE · PRESS N TO PICK A TOWN');}
+  else{$('arrow').style.transform='rotate(0rad)';setT($('tgt'),curTown?'PICK UP MAIL AT THE STAR':(isTouch?'NO COURSE · TAP THE MINIMAP':'NO COURSE · PRESS N TO PICK A TOWN'));}
   $('xh').classList.toggle('on',!!aimEnemy);$('xh').classList.toggle('obs',!aimEnemy&&aimObs);if(!isTouch){$('xh').style.transform='translate('+swayX.toFixed(1)+'px,'+swayY.toFixed(1)+'px)';}
+  else if(aimEnemy||aimObs){const v=aimPt.clone().project(camera);const xh=$('xh');xh.style.left=((v.x+1)/2*innerWidth).toFixed(0)+'px';xh.style.top=((1-v.y)/2*innerHeight).toFixed(0)+'px';}
   if(hpFlash>0){hpFlash-=0.016;$('flash').style.opacity=Math.max(0,hpFlash*0.5);}
   if(frame%3===0)drawMini();
 }
@@ -1781,7 +1794,7 @@ camera.position.set(coach.x-20,coach.y+20,coach.z-30);
 function begin(){
   auInit();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();
   $('title').hidden=true;$('hud').hidden=false;state='play';curTown=null;sinceTown=0;camera.position.set(coach.x-Math.sin(coach.a)*camDist,coach.y+14,coach.z-Math.cos(coach.a)*camDist);
-  if(isTouch){document.body.classList.add('touch');$('touch').hidden=false;}else $('xh').hidden=false;
+  if(isTouch){document.body.classList.add('touch');$('touch').hidden=false;}$('xh').hidden=false;
   let seen=false;try{seen=localStorage.getItem(SAVEK+'-tut')==='1';}catch(_){}
   for(let i=0;i<pendingHired;i++)hireEscort(true);if(pendingHired)toast(pendingHired+' ESCORT RIDER'+(pendingHired>1?'S':'')+' RIDING WITH YOU','info');pendingHired=0;
   if(!seen)startTutorial();else toast('LOAD MAIL AT THE STAR, THEN HIT THE ROAD','info');
