@@ -1394,7 +1394,7 @@ let lastRank=0;function checkRank(){const r=rankIdx();if(r>lastRank){lastRank=r;
 const SHOP=[
   {k:'cart',n:'.44 CARTRIDGES ×24',p:()=>12,buy:()=>W.revolver.res+=24},
   {k:'escort',n:()=>'HIRE AN ESCORT RIDER<br><span class="muted">RIDES WITH YOU UNTIL SHOT DOWN · '+activeRiders()+'/4 RIDING</span>',p:()=>HIRE_COST,buy:()=>{hireEscort();},off:()=>activeRiders()>=4},
-  {k:'dyn',n:'DYNAMITE · 1 STICK',p:()=>25,buy:()=>W.dynamite.mag++,off:()=>W.dynamite.mag>=W.dynamite.cap},
+  {k:'dyn',n:()=>'DYNAMITE · 1 STICK<br><span class="muted">CARRYING '+W.dynamite.mag+'/'+W.dynamite.cap+'</span>',p:()=>25,buy:()=>W.dynamite.mag++,off:()=>W.dynamite.mag>=W.dynamite.cap},
   {k:'shell',n:'BUCKSHOT SHELLS ×10',p:()=>12,buy:()=>W.shotgun.res+=10},
   {k:'fix',n:'WHEELWRIGHT REPAIR',p:()=>Math.ceil((maxHp()-coach.hp)*1.2),buy:()=>coach.hp=maxHp(),off:()=>coach.hp>=maxHp()},
   {k:'coach',n:()=>{const c=COACHES[(upg.coach|0)+1];return c?'NEW '+c.n+' · '+c.horses+' HORSES<br><span class="muted">SPEED '+c.cruise+'/'+c.whip+' · '+c.sacks+' SACKS · '+c.hp+' HP</span>':'TREASURE COACH · THE FINEST ON THE ROAD';},
@@ -1774,11 +1774,17 @@ function planRoute(dest){
   const t=nearTown(coach.x,coach.z,60);
   if(t)tryFrom(t.name,[[t.x,t.z]],0);
   else{
-    let best=null,bd=Infinity;roadLines.forEach((pts,k)=>pts.forEach((p,i)=>{const d=Math.hypot(p[0]-coach.x,p[1]-coach.z);if(d<bd){bd=d;best={k,i};}}));
-    const pts=roadLines[best.k],[a,b]=EDGES[best.k];const toA=pts.slice(0,best.i+1).reverse(),toB=pts.slice(best.i);
+    // off-road: head cross-country to the nearest road point (avoiding a river crossing or a steep climb if a little detour helps), then follow the roads
+    const side=(x,z)=>Math.sign(x-riverX(z));let best=null,bd=Infinity,bs=Infinity;
+    roadLines.forEach((pts,k)=>pts.forEach((p,i)=>{const d=Math.hypot(p[0]-coach.x,p[1]-coach.z);if(d>bs)return;
+      const sc=d+(side(p[0],p[1])!==side(coach.x,coach.z)?900:0)+Math.max(0,Math.abs(H(p[0],p[1])-H(coach.x,coach.z))-d*0.3)*6;
+      if(sc<bs){bs=sc;bd=d;best={k,i};}}));
+    const pts=roadLines[best.k],[a,b]=EDGES[best.k];
+    const lp=[[coach.x,coach.z]];{const ex=pts[best.i][0],ez=pts[best.i][1],n=Math.ceil(bd/30);for(let j=1;j<n;j++)lp.push([coach.x+(ex-coach.x)*j/n,coach.z+(ez-coach.z)*j/n]);}
+    const toA=[...lp,...pts.slice(0,best.i+1).reverse()],toB=[...lp,...pts.slice(best.i)];
     const bb=AP.bannedAt&&AP.bannedAt.k===best.k?AP.bannedAt.i:null; // don't lead back through the blocked spot
-    if(bb===null||bb>best.i)tryFrom(a,toA,polyLen(toA)+bd);if(bb===null||bb<best.i)tryFrom(b,toB,polyLen(toB)+bd);
-    if(dest.road&&dest.road.k===best.k){const lo=Math.min(best.i,dest.road.i),hi=Math.max(best.i,dest.road.i);let seg=pts.slice(lo,hi+1);if(best.i>dest.road.i)seg=seg.reverse();const c=polyLen(seg)+bd;if(c<cost){cost=c;route=seg;}}
+    if(bb===null||bb>best.i)tryFrom(a,toA,polyLen(toA));if(bb===null||bb<best.i)tryFrom(b,toB,polyLen(toB));
+    if(dest.road&&dest.road.k===best.k){const lo=Math.min(best.i,dest.road.i),hi=Math.max(best.i,dest.road.i);let seg=pts.slice(lo,hi+1);if(best.i>dest.road.i)seg=seg.reverse();const c=polyLen(seg)+bd;if(c<cost){cost=c;route=[...lp,...seg];}}
   }
   if(route&&dest.road){const t=dest.trail,n=Math.max(4,Math.ceil(Math.hypot(t.bx-t.ax,t.bz-t.az)/35));for(let j=1;j<=n;j++){const f=j/n;route.push([t.ax+(t.bx-t.ax)*f,t.az+(t.bz-t.az)*f]);}} // up the trail
   return route;
@@ -1787,7 +1793,7 @@ const AP={dest:null,route:null,ri:0,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,as
 function setCourse(t,quiet){
   if(!t)return;if(AP.dest!==t){AP.banned=null;AP.bannedAt=null;}if(curTown===t&&Math.hypot(t.x-coach.x,t.z-coach.z)<40){toast('YOU ARE ALREADY IN '+t.name.toUpperCase(),'info');return;}
   const r=planRoute(t);if(!r){toast('NO ROAD TO '+t.name.toUpperCase(),'bad');return;}
-  Object.assign(AP,{dest:t,route:r,ri:0,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,ask:null,block:null,revCount:0});
+  Object.assign(AP,{dest:t,route:r,ri:0,rej:null,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,ask:null,block:null,revCount:0});
   if(!quiet)toast('COURSE SET FOR '+t.name.toUpperCase()+' · '+Math.round(polyLen(r)*MI)+' MI BY ROAD','info');
   say('d','x',{cd:4,text:pick(['Headin\' for '+t.name+'.','Next stop, '+t.name+'.','To '+t.name+' it is.'])});
 }
@@ -1810,6 +1816,19 @@ function nearObstacle(range){ // nearest live log or rockslide within range
   return best;
 }
 const onceT={};function toastOnce(k,msg){const n=performance.now();if(onceT[k]&&n-onceT[k]<20000)return;onceT[k]=n;toast(msg,'info');}
+function rejoinPt(r){ // the nearest bit of route around here that the coach can reach in a straight line
+  const clear=(x,z)=>{const d=Math.hypot(x-coach.x,z-coach.z)||1,ux=(x-coach.x)/d,uz=(z-coach.z)/d,n=Math.ceil((d+8)/2);for(let j=1;j<=n;j++){const s2=j*2;if(collide(coach.x+ux*s2,coach.z+uz*s2,3.3).hit)return false;}return true;}; // body and team both fit along the line
+  let best=null,bd=Infinity;for(let i=Math.max(0,AP.ri-4);i<Math.min(r.length-1,AP.ri+5);i++){const ax=r[i][0],az=r[i][1],vx=r[i+1][0]-ax,vz=r[i+1][1]-az,L=Math.hypot(vx,vz)||1;
+    for(let u=0;u<=L;u+=5){const x=ax+vx*u/L,z=az+vz*u/L,d=Math.hypot(x-coach.x,z-coach.z)+(i<AP.ri?15:0);if(d<bd&&d<70&&clear(x,z)){bd=d;best={x,z,t:7};}}}
+  return best;
+}
+function rescueToRoute(r){ // last resort when boxed in by trees: the team picks its way back to the nearest clear stretch of road
+  for(let i=AP.ri;i<Math.min(r.length-1,AP.ri+8);i++){const ax=r[i][0],az=r[i][1],vx=r[i+1][0]-ax,vz=r[i+1][1]-az,L=Math.hypot(vx,vz)||1,a=Math.atan2(vx,vz);
+    for(let u=0;u<=L;u+=4){const x=ax+vx*u/L,z=az+vz*u/L;if(Math.hypot(x-coach.x,z-coach.z)>90)continue;
+      if(!collide(x,z,3.4).hit&&!collide(x+Math.sin(a)*8,z+Math.cos(a)*8,3.2).hit&&!collide(x-Math.sin(a)*4,z-Math.cos(a)*4,3.2).hit){
+        coach.x=x;coach.z=z;coach.a=a;coach.v=0;AP.avoid=0;AP.rej=null;AP.ri=i;toast('THE TEAM PICKS ITS WAY BACK TO THE ROAD','info');say('d','x',{cd:0,text:'Easy now... back on the road.'});return true;}}}
+  return false;
+}
 function nearBlocker(){ // a log or rockslide right next to a wedged coach
   for(const l of logs)if(!l.dead&&Math.hypot(l.x-coach.x,l.z-coach.z)<30)return{kind:'log',ref:l,x:l.x,z:l.z};
   for(const sl of slides)if(sl.rocks.some(k=>!k.gone)&&Math.hypot(sl.x-coach.x,sl.z-coach.z)<30)return{kind:'rocks',ref:sl,x:sl.x,z:sl.z};
@@ -1858,7 +1877,8 @@ function autopilot(dt){
   if(!AP.block){const blk=findBlock(r);if(blk&&!canDetour(blk)){AP.block=blk;announceBlock(blk);}}
   if(AP.block){if(blockCleared(AP.block)){AP.block=null;toast('ROAD CLEAR. MOVING ON','good');}else return{thr:-2,steer:0};}
   if(AP.hold)return{thr:-2,steer:0};
-  if(AP.rev>0){AP.rev-=dt;return{thr:-1,steer:AP.avoid>0?-1:1};}
+  if(AP.rev>0){AP.rev-=dt;return{thr:-1,steer:AP.rej?-clamp(angDiff(coach.a,Math.atan2(AP.rej.x-coach.x,AP.rej.z-coach.z))*2,-1,1):AP.avoid>0?-1:1};}
+  if(AP.rej){AP.rej.t-=dt;const dx=AP.rej.x-coach.x,dz=AP.rej.z-coach.z;if(AP.rej.t<=0||Math.hypot(dx,dz)<7)AP.rej=null;else{AP.avoid=0;const da=angDiff(coach.a,Math.atan2(dx,dz));return{thr:Math.abs(da)>1.2?0.5:1,steer:clamp(da*2.2,-1,1)};}}
   // look-ahead point along the route
   const look=Math.max(16,Math.abs(coach.v)*1.1);let tx=r[AP.ri][0],tz=r[AP.ri][1];
   {let rem=look,cx=coach.x,cz=coach.z,j=AP.ri;while(j<r.length){const sx=r[j][0]-cx,sz=r[j][1]-cz,L=Math.hypot(sx,sz);if(L>=rem){tx=cx+sx/L*rem;tz=cz+sz/L*rem;break;}rem-=L;cx=tx=r[j][0];cz=tz=r[j][1];j++;}}
@@ -1876,7 +1896,7 @@ function autopilot(dt){
   // stuck = trying to go but barely moving over a couple of seconds (a slow creek crawl still counts as moving)
   AP.chkT=(AP.chkT||0)+dt;if(AP.chkT>=2){AP.moved=Math.hypot(coach.x-(AP.lx??coach.x),coach.z-(AP.lz??coach.z));AP.lx=coach.x;AP.lz=coach.z;AP.chkT=0;}
   if(thr>0&&Math.abs(coach.v)<1.2&&(AP.moved??9)<2){AP.stuck+=dt;if(AP.stuck>1.5){AP.moved=9;AP.stuck=0;AP.rev=1.1;AP.avoid=clamp(AP.avoid+(AP.avoid>=0?8:-8),-26,26);AP.avoidT=2;AP.revCount++;AP.revT=15;
-    if(AP.revCount>=3){AP.revCount=0;const nb=nearBlocker();if(nb){AP.avoid=0;AP.block=nb;announceBlock(nb);}else{AP.hold=true;toast('THE COACH IS STUCK. CLEAR THE WAY, TAKE THE REINS (W A D) OR PRESS X','bad');say('d','x',{cd:0,text:'We\'re wedged in tight!'});}}}}else AP.stuck=0;
+    if(AP.revCount>=3){const nb=nearBlocker();if(nb){AP.revCount=0;AP.avoid=0;AP.block=nb;announceBlock(nb);}else if(AP.revCount<6){AP.rev=1.8;AP.avoid=0;AP.avoidT=0;AP.rej=rejoinPt(r);if(!AP.rej){AP.avoid=AP.revCount%2?-16:16;AP.avoidT=4;}} /* wedged off the road: back out and head straight back onto it */ else if(rescueToRoute(r)){AP.revCount=0;} else{AP.revCount=0;AP.hold=true;toast('THE COACH IS STUCK. CLEAR THE WAY, TAKE THE REINS (W A D) OR PRESS X','bad');say('d','x',{cd:0,text:'We\'re wedged in tight!'});}}}}else AP.stuck=0;
   return{thr,steer:clamp(da*2.2,-1,1)};
 }
 function updCoach(dt){
