@@ -45,6 +45,12 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #ammo .dy::before{content:"";position:absolute;left:2px;top:-5px;width:2px;height:5px;background:var(--brass)}
 #ammo .e{opacity:.18}
 #reserve{color:var(--dim);font-size:8px}
+#keys{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));top:calc(232px + env(safe-area-inset-top,0px));width:196px;display:grid;gap:3px;font-size:8px;line-height:1.5;background:#2a170c99;border:2px solid #6b4a2a88;box-shadow:none;padding:7px 8px;color:#e8e0c8d9}
+#keys h4{margin:0 0 3px;font-size:7px;color:var(--brass);font-weight:normal;letter-spacing:1px}
+#keys div{display:flex;justify-content:space-between;gap:6px}
+#keys b{color:#f0c060e6;font-weight:normal;white-space:nowrap}
+body.touch #keys{display:none}
+@media (max-height:600px),(max-width:700px){#keys{display:none}}
 #hint{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:var(--brass);text-shadow:2px 2px 0 #000;white-space:nowrap;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 #talkBtn{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:auto;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
@@ -136,6 +142,7 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
     <ul id="cargo"></ul>
   </div>
   <div id="br" class="plq"><div id="wname">COLT REVOLVER</div><div id="ammo"></div><div id="reserve"></div></div>
+  <div id="keys"><h4>CONTROLS</h4><div><span>Set course</span><b>N / MAP</b></div><div><span>Next delivery</span><b>ENTER</b></div><div><span>Hold / move on</span><b>X</b></div><div><span>Brake</span><b>S</b></div><div><span>Whip</span><b>SHIFT</b></div><div><span>Steer yourself</span><b>W A D</b></div><div><span>Look around</span><b>MOUSE</b></div><div><span>Lock view</span><b>C</b></div><div><span>Fire</span><b>CLICK</b></div><div><span>Next target</span><b>TAB</b></div><div><span>Gun / shotgun / TNT</span><b>1 2 3 Q</b></div><div><span>Reload</span><b>R</b></div><div><span>Post office</span><b>E</b></div><div><span>Talk</span><b>T</b></div><div><span>Wanted posters</span><b>B</b></div><div><span>Bridge: fix / ford</span><b>F / H</b></div><div><span>Zoom</span><b>WHEEL</b></div><div><span>Music / pause</span><b>M / P</b></div><div><span>Hide this</span><b>K</b></div></div>
   <div id="hint" hidden></div>
   <button id="talkBtn" class="btn alt" hidden></button>
   <div id="bridgeAsk" hidden><button id="fixBtn" class="btn" hidden></button><button id="fordBtn" class="btn alt" hidden>FORD THE CREEK</button><button id="rerouteBtn" class="btn alt" hidden>FIND ANOTHER ROAD</button></div>
@@ -1492,6 +1499,7 @@ addEventListener('keydown',e=>{
   else if(state==='paused'&&(k==='p'||k==='escape'))setPause(false);
   else if(state==='map'&&(k==='n'||k==='b'||k==='escape'))closeMap();
   else if(state==='talk'&&(k==='t'||k==='escape'))closeTalk();
+  if(k==='k'){const kp=$('keys');kp.hidden=!kp.hidden;try{localStorage.setItem(SAVEK+'-keys',kp.hidden?'0':'1');}catch(e){}}
   if(k==='m'){AU.musicOn=!AU.musicOn;toast(AU.musicOn?'MUSIC ON':'MUSIC OFF');}
 });
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();K[k]=false;if(e.key==='Shift')K.shift=false;if(k===' ')mouse.down=false;});
@@ -2161,6 +2169,7 @@ camera.position.set(coach.x-20,coach.y+20,coach.z-30);
 function begin(){
   auInit();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();
   $('title').hidden=true;$('hud').hidden=false;state='play';curTown=null;sinceTown=0;camera.position.set(coach.x-Math.sin(coach.a)*camDist,coach.y+14,coach.z-Math.cos(coach.a)*camDist);
+  try{if(localStorage.getItem(SAVEK+'-keys')==='0')$('keys').hidden=true;}catch(e){}
   if(isTouch){document.body.classList.add('touch');$('touch').hidden=false;}$('xh').hidden=false;
   let seen=false;try{seen=localStorage.getItem(SAVEK+'-tut')==='1';}catch(_){}
   for(let i=0;i<pendingHired;i++)hireEscort(true);if(pendingHired)toast(pendingHired+' ESCORT RIDER'+(pendingHired>1?'S':'')+' RIDING WITH YOU','info');pendingHired=0;

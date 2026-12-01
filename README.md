@@ -32,6 +32,7 @@ The coach drives itself: pick a destination and it follows the roads there.
 | At a washed-out bridge: repair / ford | F / H |
 | Zoom | Mouse wheel |
 | Music / pause | M / P |
+| Show / hide the controls panel | K |
 
 Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/RIGHT turn the view while en route).
 
@@ -42,6 +43,7 @@ Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/R
 - Wanted outlaws: 30 outlaws with pixel-art posters, bounties from $200 to $3,000 and gangs of 2 to 9, five more opening at each driver rank. Their hideouts are spread across the whole map, from the river valley to the high Sierra, many far from towns and roads. As your rank grows their sightings appear on the map; click one and the coach drives the roads and up a forest trail to the hideout, where the outlaw and gang ride out. The toughest hide over 20 miles cross-country. Down the outlaw to capture them and collect the bounty. The WANTED tab beside the map shows every poster, grayed out until captured
 - Autopilot: the coach plans the shortest road route to the town you choose, steers around logs, rocks and barricades, and stops on arrival. If a fallen log or rockslide leaves no way around, it stops short, locks the crosshair onto the obstacle so you can shoot the log or blast the rocks, or offers to find another road. At a washed-out bridge it stops and asks whether to repair it for pay or ford the creek
 - Camera: moving the mouse swings the view around the coach (cursor in the middle = behind it, at the edges = all the way round; up and down raise and lower it). The camera moves in when a building is in the way
+- Controls panel: on desktop a see-through list of keys sits on the right side under the map (K hides or shows it)
 - Auto-aim: your guns lock onto the nearest enemy in range (or, when it's safe, a fallen log or rockslide nearby); just click to fire, Tab to switch target
 - Wide terrain map (about 6,100 × 8,100 units) with towns placed from real latitude and longitude, long winding roads, the Sacramento River and Sierra snowfields
 - Road hazards: deadfall logs across the road (some hide a robber ambush), rockslides in the mountains, and creek bridges, some washed out so you must ford the creek. Bridges wash out again over time: repaired ones after 2-5 game days, intact ones every so often (never more than 14 out at once, and never one you're about to cross)
