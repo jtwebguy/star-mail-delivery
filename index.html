@@ -837,17 +837,17 @@ function music(){
 /* ---------- game state ---------- */
 let state='title',gameMin=7*60,playTime=0,sinceTown=0,camYaw=0,camOff=0,camDist=26,shake=0,dayF=1,spawnT=3;
 let money=40,deliveries=0,cargo=[],upg={coach:0,oats:0},bounty=null,bountyLevel=0,curTown=null,lastTown=TB.Sacramento,kills=0;
-const W={revolver:{name:'COLT REVOLVER',mag:6,cap:6,res:30,rate:0.3,rel:1.6,range:150},shotgun:{name:'COACH GUN',mag:2,cap:2,res:10,rate:0.32,rel:1.4,range:55},dynamite:{name:'DYNAMITE',mag:1,cap:3,res:0,rate:1.3,rel:0,range:75}};
+const W={revolver:{name:'COLT REVOLVER',mag:6,cap:6,res:30,rate:0.3,rel:1.6,range:150},shotgun:{name:'COACH GUN',mag:2,cap:2,res:10,rate:0.32,rel:1.4,range:55},dynamite:{name:'DYNAMITE',mag:5,cap:5,res:0,rate:1.3,rel:0,range:75}};
 const WORDER=['revolver','shotgun','dynamite'];const nextW=()=>WORDER[(WORDER.indexOf(wcur)+1)%3];
 let wasTrig=false,wcur='revolver',fcool=0,reloadT=0,reloadW=null;
 const enemies=[],nuggets=[];
-const RANKS=[[0,'GREENHORN'],[3,'MAIL RIDER'],[8,'JEHU'],[15,'WHIP'],[25,'STAR ROUTE DRIVER'],[40,'LEGEND OF THE LODE']];
+const RANKS=[[0,'GREENHORN'],[6,'MAIL RIDER'],[16,'JEHU'],[32,'WHIP'],[55,'STAR ROUTE DRIVER'],[90,'LEGEND OF THE LODE']];
 function rankIdx(){let r=0;RANKS.forEach((x,i)=>{if(deliveries>=x[0])r=i;});return r;}
 const COACHES=[ // rank index required, then bought at a post office
   {n:'MUD WAGON',horses:2,cruise:20,whip:29,sacks:5,hp:80,rank:0,price:0},
-  {n:'CELERITY WAGON',horses:4,cruise:24,whip:34,sacks:6,hp:100,rank:1,price:250},
-  {n:'CONCORD COACH',horses:6,cruise:28,whip:40,sacks:8,hp:140,rank:2,price:600},
-  {n:'TREASURE COACH',horses:6,cruise:30,whip:43,sacks:10,hp:180,rank:3,price:1200},
+  {n:'CELERITY WAGON',horses:4,cruise:24,whip:34,sacks:6,hp:100,rank:1,price:400},
+  {n:'CONCORD COACH',horses:6,cruise:28,whip:40,sacks:8,hp:140,rank:2,price:1000},
+  {n:'TREASURE COACH',horses:6,cruise:30,whip:43,sacks:10,hp:180,rank:3,price:2000},
 ];
 const CT=()=>COACHES[clamp(upg.coach|0,0,COACHES.length-1)];
 const maxHp=()=>CT().hp, cap=()=>CT().sacks;
@@ -862,7 +862,7 @@ function applyCoachTier(){
 }
 const SAVEK='starmail1852-v1';
 function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,caught:WANTED.filter(w=>w.captured).map(w=>w.id),hired:deputies.filter(q=>!q.dead&&!q.leaving&&q.job==='hired').length,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean)}));}catch(e){}}
-function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??1;inv=s.inv||{};(s.caught||[]).forEach(id=>{if(WANTED[id])WANTED[id].captured=true;});pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
+function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??5;inv=s.inv||{};(s.caught||[]).forEach(id=>{if(WANTED[id])WANTED[id].captured=true;});pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
 (s.fixedB||[]).forEach(i=>{const b=bridges[i];if(b&&b.broken){b.broken=false;b.fixed=true;b.breakAt=(s.gameMin||420)+(2+R()*3)*1440;buildBridge(b);}});(s.rocksGone||[]).forEach(id=>{const[i,j]=id.split(':').map(Number);const k=slides[i]&&slides[i].rocks[j];if(k&&!k.gone){k.gone=true;scene.remove(k.m);obClear([k.o]);}});(s.clearedL||[]).forEach(i=>{const l=logs[i];if(l&&!l.dead){l.dead=true;scene.remove(l.g);obClear(l.obs);}});gameMin=s.gameMin||420;return true;}catch(e){return false;}}
 
 /* ---------- HUD helpers ---------- */
@@ -873,39 +873,44 @@ function fmtLeft(m){if(m<0)return 'LATE';const h=Math.floor(m/60),mm=Math.floor(
 let hpFlash=0;
 /* ---------- speech bubbles: short reactions and road chatter ---------- */
 const LINES={
-  raid_robber:["Road agents! Hold on!","Riders comin' up fast!","Bandits! I ain't stoppin'!","Heads down, here they come!"],
-  robber_yell:["Stand and deliver!","Throw down the box!","Stop that coach!","Hand over the mail!","Get 'em, boys!","Nobody needs to get hurt!"],
-  robber_flee:["I'm hit! Ride!","This ain't worth it!","We'll be back!","Scatter, boys!"],
-  robber_rob:["Much obliged!","Pleasure doin' business!","Thanks for the gift!"],
+  raid_robber:["Road agents! Hold on!","Riders comin' up fast!","Bandits! I ain't stoppin'!","Heads down, here they come!","Masks on the ridge! Get ready!","Here comes trouble on horseback!","They been trailin' us a mile!","Rifles out, they're on us!"],
+  robber_yell:["Stand and deliver!","Throw down the box!","Stop that coach!","Hand over the mail!","Get 'em, boys!","Nobody needs to get hurt!","That box is ours, jehu!","Pull up or eat lead!","Easy pickin's, boys!","Whoa that team or else!","Mail's got gold in it, I know it!"],
+  robber_flee:["I'm hit! Ride!","This ain't worth it!","We'll be back!","Scatter, boys!","Too hot! Too hot!","Fall back to the trees!","Ain't payin' me enough!","Cover me, I'm out!"],
+  robber_rob:["Much obliged!","Pleasure doin' business!","Thanks for the gift!","Light as a feather now!","Tell the postmaster we said hi!","Gold rush, my way!"],
   robber_free:["You're free, boss!","Let's ride, boss!"],
-  raid_wolf:["Wolves! Keep 'em movin'!","Pack's after the horses!","Hear that howl? Here they come."],
-  raid_bear:["Grizzly! Lord help us!","Bear on the road! Whip 'em!","Biggest bear I ever saw!"],
-  kill_robber:["Got one!","That's one less.","Stay down!","Dropped him!"],
-  kill_wolf:["Got the wolf!","Back off, dog!","One less mouth."],
-  kill_bear:["The bear's down!","Whew. She's down."],
-  hit:["They're hittin' the coach!","She's takin' lead!","Keep 'em off us!"],
-  lowhp:["She won't hold much longer!","We need a wheelwright, bad!"],
-  tired:["Horses are lathered up.","Team needs a rest soon."],
-  blown:["They're blown! We gotta stop."],
-  whip:["Hyah!","Git up there!","Come on, move!"],
-  deliver:["Mail's in!","Another run done.","Right on the mark."],
-  late:["Late again. Postmaster won't smile."],
-  town:["Whoa there. {town}.","{town}! Time to stretch my legs.","Here's {town}."],
-  log:["Tree down! Go around!","Deadfall ahead!"],
-  ambush_hint:["Smells like an ambush..."],
-  bridge:["Bridge is washed out!","Creek took the bridge."],
-  repair:["Hand me that hammer.","Plank by plank..."],
-  repaired:["Good as new!","She'll hold now."],
-  nugget:["Is that gold?","Ha! Color in the dirt!"],
-  dep_hire:["We'll ride along.","Nobody touches this cargo.","Sheriff sends his regards."],
-  dep_fire:["Covering you!","Take that!","Got him in my sights!"],
-  dep_down:["Man down!","They got Hank!","Deputy's hit!"],
-  dep_idle:["Keep your eyes peeled.","Quiet stretch.","All clear on the left.","Ridge looks clear."],
-  pris_idle:["My boys'll come for me.","You won't make it to {dest}.","Untie me and I'll make you rich.","Nice day for a hangin', huh?"],
-  pris_raid:["Told ya they'd come!","Over here, boys!"],
-  night:["Gettin' dark. Lantern's lit.","Wolves come out at night..."],
-  dawn:["Sun's up. Good.","Made it through the night."],
-  lowammo:["Runnin' low on shells.","Need cartridges, bad."],
+  raid_wolf:["Wolves! Keep 'em movin'!","Pack's after the horses!","Hear that howl? Here they come.","Eyes in the brush! Wolves!","They're circlin' the team!","Keep the horses calm!","Grays on the flank!"],
+  raid_bear:["Grizzly! Lord help us!","Bear on the road! Whip 'em!","Biggest bear I ever saw!","That's a big ol' grizzly!","Bear! Don't let it reach the horses!","She's mad and she's comin'!"],
+  kill_robber:["Got one!","That's one less.","Stay down!","Dropped him!","Should've stayed home.","He won't rob nobody now.","Next!","Bad day to be a road agent."],
+  kill_wolf:["Got the wolf!","Back off, dog!","One less mouth.","Go on, git!","Pack's thinnin' out.","Nice shot!"],
+  kill_bear:["The bear's down!","Whew. She's down.","That'll make a fine rug.","I need a drink.","Took enough lead for a regiment."],
+  hit:["They're hittin' the coach!","She's takin' lead!","Keep 'em off us!","Wheel's splinterin'!","Get 'em off the coach!","Mind the paint!","That one went through the door!"],
+  lowhp:["She won't hold much longer!","We need a wheelwright, bad!","One more hit and we're kindlin'!","Wheels are wobblin' bad!","Get us to a town, quick!"],
+  tired:["Horses are lathered up.","Team needs a rest soon.","Lead horse is stumblin'.","They're draggin' their feet.","These boys need oats and sleep."],
+  blown:["They're blown! We gotta stop.","Can't push 'em another step!","Team's done in!"],
+  whip:["Hyah!","Git up there!","Come on, move!","Go, go, go!","Ya! Ya!","Pick it up, beauties!","Show 'em what you got!"],
+  deliver:["Mail's in!","Another run done.","Right on the mark.","Signed, sealed, delivered.","Postmaster's smilin' today.","Easy money.","That's the U.S. Mail for ya."],
+  late:["Late again. Postmaster won't smile.","Better late than never.","Hope nobody was waitin' on that.","They'll dock our pay for sure."],
+  town:["Whoa there. {town}.","{town}! Time to stretch my legs.","Here's {town}.","{town}, finally.","Smell that? Fresh bread in {town}.","Look lively, it's {town}.","{town}'s busy today."],
+  log:["Tree down! Go around!","Deadfall ahead!","Log in the road!","Timber across the way!","Somebody dropped a tree on us."],
+  ambush_hint:["Smells like an ambush...","Them logs didn't fall by themselves.","Keep your guns handy here.","Too convenient. Watch the trees."],
+  bridge:["Bridge is washed out!","Creek took the bridge.","No bridge. Just creek.","Bridge is kindlin' now.","Well, there goes the bridge."],
+  repair:["Hand me that hammer.","Plank by plank...","Measure twice...","Pass the nails.","Easy, don't fall in."],
+  repaired:["Good as new!","She'll hold now.","County owes us one.","Built to last. Mostly.","Fine carpentry, if I say so."],
+  nugget:["Is that gold?","Ha! Color in the dirt!","We're rich! Well, richer.","Pocket that quick!","Yellow and shiny, my favorite."],
+  dep_hire:["We'll ride along.","Nobody touches this cargo.","Sheriff sends his regards.","Badge says I'm with you.","We'll see it gets there.","Any trouble, we handle it."],
+  dep_fire:["Covering you!","Take that!","Got him in my sights!","Drop it!","In the name of the law!","Eat lead!","Return fire!"],
+  dep_down:["Man down!","They got Hank!","Deputy's hit!","I'm hit! Keep goin'!","Lost a man!","They got one of ours!"],
+  dep_idle:["Keep your eyes peeled.","Quiet stretch.","All clear on the left.","Ridge looks clear.","Right side's clear.","Dust on the horizon. Just cattle.","Saw tracks back there.","Long ride, this one.","Keep the box shut tight."],
+  pris_idle:["My boys'll come for me.","You won't make it to {dest}.","Untie me and I'll make you rich.","Nice day for a hangin', huh?","Water? Anybody?","I was framed, I tell ya.","Bet you a dollar I escape.","These ropes itch.","When I'm out, I'll remember your face."],
+  pris_raid:["Told ya they'd come!","Over here, boys!","Ha! Here they come!","Cut me loose, boys!","Shoulda let me go!"],
+  night:["Gettin' dark. Lantern's lit.","Wolves come out at night...","Stars are out.","Can't see past the lead horse.","Keep that lantern bright."],
+  dawn:["Sun's up. Good.","Made it through the night.","Mornin'. Coffee'd be fine.","Light at last.","Birds are singin'. Good sign."],
+  hideout:["Camp smoke through the trees.","Hideout's close. Quiet now.","Fresh tracks. They're here.","Smell that campfire?"],
+  capture:["Got 'em! Rope 'em up.","Poster comes down today.","Bounty's ours!","Justice, frontier style."],
+  esc_idle:["Earnin' my pay just sittin' here.","Quiet ride. I like quiet.","Seen worse roads.","Holler if you see dust.","My horse likes you folks."],
+  offroad:["Rough country out here.","Ain't no road, but we'll manage.","Hold on to your hat.","Horses don't like this ground."],
+  rest:["Let 'em graze a spell.","Good spot for a breather.","Water the horses."],
+  lowammo:["Runnin' low on shells.","Need cartridges, bad.","Countin' bullets now.","Few rounds left, make 'em count.","Gonna be throwin' rocks soon."],
 };
 const TALKS=[
   [["d","Ever been to San Francisco?"],["g","Once. Lost my boots."]],
@@ -922,6 +927,26 @@ const TALKS=[
   [["g","How's the team?"],["d","Ornery, but they'll do."]],
   [["d","My pa drove freight in Missouri."],["g","And you drove west."]],
   [["g","Dust in my teeth again."],["d","Free supper."]],
+  [["g","What'll you do when you strike it rich?"],["d","Buy a coach with springs."]],
+  [["d","Mail from back East's two months old."],["g","Still news to somebody."]],
+  [["g","You believe in ghosts?"],["d","Not on a payin' run."]],
+  [["d","My wife says I talk to the horses."],["g","Do they answer?"],["d","More than you do."]],
+  [["g","Heard Black Ned's got a price on him."],["d","Heard he's got a price on us."]],
+  [["d","Smell that pine?"],["g","Smells like trouble to me."]],
+  [["g","How far to {dest}?"],["d","About {mi} miles."],["g","Feels like a hundred."]],
+  [["d","Sing somethin'."],["g","You'll regret askin'."]],
+  [["g","Why they call you jehu?"],["d","'Cause I drive furiously."]],
+  [["d","Never trust a man who don't like horses."],["g","Or one who likes 'em too much."]],
+  [["g","Think it'll rain?"],["d","In California? Someday."]],
+  [["d","Got a letter from my sister."],["g","You can read?"],["d","Funny man."]],
+  [["g","Beans again tonight?"],["d","Beans every night."]],
+  [["d","That's the third wagon rut I hit."],["g","I counted five."]],
+  [["g","Ever seen the ocean?"],["d","Seen the Sacramento. Close enough."]],
+  [["d","Someday there'll be a railroad here."],["g","Then what'll we do?"],["d","Rob it, I guess."]],
+  [["g","My feet are numb."],["d","Better than your head."]],
+  [["d","Count the sacks."],["g","Still there. Every one."]],
+  [["g","You hear the Chinese camp's got a new store?"],["d","Best tea on the Lode."]],
+  [["d","Keep an eye on that ridge."],["g","Been watchin' it a mile."]],
 ];
 const NAMES={d:'DRIVER',g:'SHOTGUN',dep:'DEPUTY',esc:'ESCORT',bad:'ROAD AGENT',pris:'PRISONER'};
 const bubbles=[],sayCd={},sayQ=[];let lastSay=0,chatT=18,wasNight=false;
@@ -972,7 +997,8 @@ function updChatter(dt){
   const pris=cargo.some(c=>c.prisoner),deps=deputies.filter(q=>!q.dead&&!q.leaving);
   const r=Math.random();
   if(pris&&r<0.3){say('pris','pris_idle',{cd:0});if(Math.random()<0.5)sayLater(2.4,'g','x',{cd:0,text:pick(["Quiet, you.","Save it for the judge.","Keep talkin'. See where it gets ya."])});return;}
-  if(deps.length&&r<0.5){say(pick(deps),'dep_idle',{cd:0});return;}
+  if(deps.length&&r<0.5){const q=pick(deps);say(q,q.kind==='esc'?'esc_idle':'dep_idle',{cd:0});return;}
+  if(RD(coach.x,coach.z)>20&&r<0.62){say('d','offroad',{cd:60});return;}
   if(W.revolver.res+W.shotgun.res<8&&r<0.65){say('g','lowammo',{cd:60});return;}
   const t=pick(TALKS);t.forEach(([who,text],i)=>{if(i===0)say(who,'talk',{cd:0,text});else sayLater(2.6*i,who,'talk',{cd:0,text});});
 }
@@ -1983,6 +2009,7 @@ function updHideouts(){
     w.label.visible=d<170&&!w.captured;
     if(w.captured||!wantedOpen(w))continue;
     if(w.fight&&(!w.bossE||!enemies.includes(w.bossE))&&!w.captured)w.fight=false; // they got away: they'll be back at camp
+    if(!w.fight&&d<170&&d>110&&!w.near){w.near=true;say('d','hideout',{cd:20});}
     if(!w.fight&&d<85){
       w.fight=true;calmT=0;
       const boss=makeEnemy('robber');boss.boss=w;boss.hp=boss.max=150+w.bounty*0.04;boss.r=2.6;boss.bounty=0;
@@ -1998,7 +2025,7 @@ function updHideouts(){
 }
 function captureWanted(w){
   w.captured=true;w.fight=false;money+=w.bounty;SFX.cash();
-  toast('CAPTURED '+w.name+'! BOUNTY $'+w.bounty,'good');sayLater(1,'g','x',{cd:0,text:pick(['Sheriff\'s gonna love this.','Dead or alive, and paid in full.','One less poster on the wall.'])});
+  toast('CAPTURED '+w.name+'! BOUNTY $'+w.bounty,'good');sayLater(1,'g','x',{cd:0,text:pick(['Sheriff\'s gonna love this.','Dead or alive, and paid in full.','One less poster on the wall.',...LINES.capture])});
   if(AP.dest&&AP.dest.wanted===w)clearCourse();
   w.label.visible=false;save();
 }
@@ -2021,7 +2048,7 @@ function updTowns(dt){
   }
   sinceTown+=dt;
   let h='';if(!curTown&&Math.abs(coach.v)<1&&coach.fat>1)h='RESTING THE TEAM… '+Math.round(coach.fat)+'%';if(curTown)h=Math.abs(coach.v)<9?(isTouch?'TAP POST · ':'[E] ')+curTown.name.toUpperCase()+' POST OFFICE':'SLOW DOWN TO VISIT THE POST OFFICE';
-  if(h!==hintTxt){hintTxt=h;$('hint').hidden=!h;$('hint').textContent=h;}
+  if(h!==hintTxt){if(h.startsWith('RESTING')&&!String(hintTxt).startsWith('RESTING'))say('d','rest',{cd:60,chance:0.6});hintTxt=h;$('hint').hidden=!h;$('hint').textContent=h;}
   TOWNS.forEach(tw=>{if(tw.star)tw.star.position.y=tw.h+(tw.star.userData.by||(tw.star.userData.by=tw.star.position.y-tw.h))+Math.sin(performance.now()/400+tw.i)*0.6;});
   const tgt=AP.dest||(cargo.length?TB[cargo[0].to]:null);
   if(tgt){beam.visible=true;beam.position.set(tgt.x,tgt.h+200,tgt.z);beam.material.opacity=0.2+Math.sin(performance.now()/300)*0.08;}else beam.visible=false;
@@ -2141,6 +2168,6 @@ function begin(){
 }
 $('startBtn').onclick=begin;
 $('tutBtn').onclick=()=>{try{localStorage.removeItem(SAVEK+'-tut');}catch(_){}placeCoach(TB.Sacramento);begin();};
-$('newBtn').onclick=()=>{try{localStorage.removeItem(SAVEK);}catch(e){}inv={};WANTED.forEach(w=>{w.captured=false;w.fight=false;});money=40;deliveries=0;upg={coach:0,oats:0};applyCoachTier();kills=0;bountyLevel=0;W.revolver.res=30;W.shotgun.res=10;W.dynamite.mag=1;gameMin=420;lastRank=0;coach.hp=maxHp();begin();};
+$('newBtn').onclick=()=>{try{localStorage.removeItem(SAVEK);}catch(e){}inv={};WANTED.forEach(w=>{w.captured=false;w.fight=false;});money=40;deliveries=0;upg={coach:0,oats:0};applyCoachTier();kills=0;bountyLevel=0;W.revolver.res=30;W.shotgun.res=10;W.dynamite.mag=5;gameMin=420;lastRank=0;coach.hp=maxHp();begin();};
 requestAnimationFrame(loop);
 </script>

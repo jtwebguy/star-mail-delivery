@@ -48,21 +48,22 @@ Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/R
 - Sporadic split-rail fences and treelines along the roads
 - Shoot fallen logs apart to clear the road, and stop at a washed-out bridge to repair it: pay $15 for lumber and the county pays you for the work
 - Escort jobs worth big money: bank money, iron safes (take 2 sacks) and prisoners. Each brings 2 armed deputies (up to 4) who ride beside the coach, shoot threats and stop robbers from looting while they live. The coach runs 10% slower while escorting, and road agents come hunting in bigger gangs: up to 15 riders with 4 deputies aboard, arriving in two waves
-- Dynamite: start with 1 stick (carry up to 3, $25 each at any post office). Throw it at the crosshair; it bursts on contact or after a short fuse, killing nearby enemies and blasting fallen logs and rockslides off the road. Too close and it hurts your own coach
-- Speech bubbles: the driver, your shotgun guard, deputies, road agents and prisoners react to raids, kills, hazards, deliveries and nightfall, and chat on quiet stretches
+- Dynamite: start with 5 sticks (carry up to 5, $25 each at any post office). Throw it at the crosshair; it bursts on contact or after a short fuse, killing nearby enemies and blasting fallen logs and rockslides off the road. Too close and it hurts your own coach
+- Speech bubbles: the driver, your shotgun guard, deputies, road agents and prisoners react to raids, kills, hazards, deliveries, hideouts, captures, off-road stretches and nightfall, and chat on quiet stretches (over 30 two- and three-line exchanges)
 - One attacking group at a time (robbers, a wolf pack or a bear), with a 20-second breather after each fight
 - Mail jobs with deadlines and pay, a wanted-poster bounty, gold nuggets near mine headframes
 - Fatigue: the crew and team tire with distance (faster off-road, uphill, at night or when whipping). A tired team runs slower and your shots spread and sway. Stop to rest, or pay the livery or a fresh relay team at any post office
 - Off-road travel is much slower than staying on the road
 - Day/night cycle, coach lantern, chiptune music and synthesized sound effects
+- Driver ranks by deliveries: Greenhorn, Mail Rider (6), Jehu (16), Whip (32), Star Route Driver (55), Legend of the Lode (90)
 - Coach progression: start with a 2-horse mud wagon. Each driver rank unlocks a better coach to buy at any post office:
 
   | Coach | Horses | Cruise / whip speed | Mail sacks | HP | Unlock |
   | --- | --- | --- | --- | --- | --- |
   | Mud wagon | 2 | 20 / 29 | 5 | 80 | Start |
-  | Celerity wagon | 4 | 24 / 34 | 6 | 100 | Mail Rider rank + $250 |
-  | Concord coach | 6 | 28 / 40 | 8 | 140 | Jehu rank + $600 |
-  | Treasure coach (iron-plated) | 6 | 30 / 43 | 10 | 180 | Whip rank + $1,200 |
+  | Celerity wagon | 4 | 24 / 34 | 6 | 100 | Mail Rider rank + $400 |
+  | Concord coach | 6 | 28 / 40 | 8 | 140 | Jehu rank + $1,000 |
+  | Treasure coach (iron-plated) | 6 | 30 / 43 | 10 | 180 | Whip rank + $2,000 |
 
 - Investments: buy a stake in each town's business (a sawmill in Coloma, a quartz mill in Grass Valley, a saloon in Sonora...). Up to 3 stakes per town; each earns money every game day, which waits in that town (up to 2 days' worth) and is collected when you arrive
 - Hired escorts: pay $60 at any post office for an escort rider, up to 4 at once. They ride beside the coach, shoot threats and keep robbers from looting, and stay with you between deliveries until shot down or the coach is wrecked. Unlike escort-job deputies they don't slow the coach or draw bigger gangs
