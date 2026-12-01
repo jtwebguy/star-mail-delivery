@@ -954,9 +954,31 @@ const TALKS=[
   [["d","Count the sacks."],["g","Still there. Every one."]],
   [["g","You hear the Chinese camp's got a new store?"],["d","Best tea on the Lode."]],
   [["d","Keep an eye on that ridge."],["g","Been watchin' it a mile."]],
+  [["g","Knock knock."],["d","Who's there?"],["g","Lettuce."],["d","Lettuce who?"],["g","Lettuce in, it's cold out here!"]],
+  [["d","Knock knock."],["g","Who's there?"],["d","Mule."],["g","Mule who?"],["d","Mule-tiply your bullets, here comes trouble!"]],
+  [["g","Knock knock."],["d","Who's there?"],["g","Gold."],["d","Gold who?"],["g","Gold on, I'm still thinkin' of one!"]],
+  [["d","Knock knock."],["g","Who's there?"],["d","Cash."],["g","Cash who?"],["d","Cash me if you can, I'm a road agent!"]],
+  [["g","Knock knock."],["d","Who's there?"],["g","Howl."],["d","Howl who?"],["g","Howl you know unless you open up?"]],
+  [["d","Knock knock."],["g","Who's there?"],["d","Wagon."],["g","Wagon who?"],["d","Wagon your tail won't help, dog!"]],
+  [["g","Knock knock."],["d","Who's there?"],["g","Saddle."],["d","Saddle who?"],["g","Saddle down, it's only a joke!"]],
+  [["d","Knock knock."],["g","Who's there?"],["d","Owl."],["g","Owl who?"],["d","Owl tell you when you open the door!"]],
+  [["g","Knock knock."],["d","Who's there?"],["g","Nugget."],["d","Nugget who?"],["g","Nugget you didn't guess that one!"]],
+  [["d","Knock knock."],["g","Who's there?"],["d","Boo."],["g","Boo who?"],["d","Don't cry, it's just a joke."]],
+  [["d","Once drove a coach so fast..."],["g","How fast?"],["d","Mail got there before it was written."]],
+  [["g","My uncle sold a mule twice."],["d","Twice?"],["g","Mule kept walkin' home."]],
+  [["d","Met a miner who struck gold."],["g","Lucky."],["d","Struck it with his head. Fell in a hole."]],
+  [["g","Bear stole my breakfast once."],["d","What'd you do?"],["g","Ate his. He wasn't happy."]],
+  [["d","Old Hank fell asleep drivin'."],["g","And?"],["d","Horses delivered the mail. Got a raise."]],
+  [["g","Tried pannin' for gold."],["d","Find any?"],["g","Found my boot I lost in '49."]],
+  [["d","A robber asked for my gold."],["g","What'd you give him?"],["d","My cookin'. He ran off sick."]],
+  [["g","I wrote my sweetheart a letter."],["d","She write back?"],["g","Sent it to her husband."]],
+  [["d","Saw a wolf wearin' a hat once."],["g","No you didn't."],["d","Well. It was a mighty hairy preacher."]],
+  [["g","Lost a bet in Hangtown."],["d","What'd you bet?"],["g","That I wouldn't lose."]],
+  [["d","My horse can count."],["g","Prove it."],["d","He stops at every saloon. All nine."]],
+  [["g","Fell in the river last spring."],["d","Cold?"],["g","Fish complained."]],
 ];
 const NAMES={d:'DRIVER',g:'SHOTGUN',dep:'DEPUTY',esc:'ESCORT',bad:'ROAD AGENT',pris:'PRISONER'};
-const bubbles=[],sayCd={},sayQ=[];let lastSay=0,chatT=18,wasNight=false;
+const bubbles=[],sayCd={},sayQ=[],recentTalk=[];let lastSay=0,chatT=18,wasNight=false;
 const bubV=new THREE.Vector3();
 function fillLine(t){const c=cargo[0];const dest=c?c.to:(lastTown?lastTown.name:'Sacramento');const d=c?TB[c.to]:null;
   return t.replace('{town}',curTown?curTown.name:(lastTown?lastTown.name:'town')).replace('{dest}',dest).replace('{mi}',d?Math.max(1,Math.round(Math.hypot(d.x-coach.x,d.z-coach.z)*MI)):'a few');}
@@ -1007,7 +1029,8 @@ function updChatter(dt){
   if(deps.length&&r<0.5){const q=pick(deps);say(q,q.kind==='esc'?'esc_idle':'dep_idle',{cd:0});return;}
   if(RD(coach.x,coach.z)>20&&r<0.62){say('d','offroad',{cd:60});return;}
   if(W.revolver.res+W.shotgun.res<8&&r<0.65){say('g','lowammo',{cd:60});return;}
-  const t=pick(TALKS);t.forEach(([who,text],i)=>{if(i===0)say(who,'talk',{cd:0,text});else sayLater(2.6*i,who,'talk',{cd:0,text});});
+  let t;do t=pick(TALKS);while(recentTalk.includes(t));recentTalk.push(t);if(recentTalk.length>12)recentTalk.shift(); // no repeats for a while
+  t.forEach(([who,text],i)=>{if(i===0)say(who,'talk',{cd:0,text});else sayLater(2.6*i,who,'talk',{cd:0,text});});
 }
 function hurt(n){if(state!=='play')return;coach.hp-=n;if(coach.hp<maxHp()*0.3)say('d','lowhp',{cd:25});else say('d','hit',{cd:9,chance:0.35});hpFlash=0.35;if(!REDUCED)shake=Math.min(1,shake+n*0.05);if(Math.random()<0.7)SFX.hurt();if(coach.hp<=0)wreck();}
 
@@ -1793,11 +1816,11 @@ const AP={dest:null,route:null,ri:0,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,as
 function setCourse(t,quiet){
   if(!t)return;if(AP.dest!==t){AP.banned=null;AP.bannedAt=null;}if(curTown===t&&Math.hypot(t.x-coach.x,t.z-coach.z)<40){toast('YOU ARE ALREADY IN '+t.name.toUpperCase(),'info');return;}
   const r=planRoute(t);if(!r){toast('NO ROAD TO '+t.name.toUpperCase(),'bad');return;}
-  Object.assign(AP,{dest:t,route:r,ri:0,rej:null,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,ask:null,block:null,revCount:0});
+  Object.assign(AP,{dest:t,route:r,ri:0,rej:null,cross:null,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,ask:null,block:null,revCount:0});
   if(!quiet)toast('COURSE SET FOR '+t.name.toUpperCase()+' · '+Math.round(polyLen(r)*MI)+' MI BY ROAD','info');
   say('d','x',{cd:4,text:pick(['Headin\' for '+t.name+'.','Next stop, '+t.name+'.','To '+t.name+' it is.'])});
 }
-function clearCourse(msg){AP.dest=null;AP.route=null;AP.ask=null;AP.hold=false;AP.block=null;AP.banned=null;AP.bannedAt=null;if(msg)toast(msg,'info');}
+function clearCourse(msg){AP.dest=null;AP.cross=null;AP.route=null;AP.ask=null;AP.hold=false;AP.block=null;AP.banned=null;AP.bannedAt=null;if(msg)toast(msg,'info');}
 function nextDelivery(){if(!cargo.length)return null;let best=null,bd=Infinity;cargo.forEach(c=>{const t=TB[c.to];const d=Math.hypot(t.x-coach.x,t.z-coach.z);if(d<bd){bd=d;best=t;}});return best;}
 function findBlock(r){
   const fx=Math.sin(coach.a),fz=Math.cos(coach.a);
@@ -1872,6 +1895,14 @@ function autopilot(dt){
   if(!AP.ask)for(const b of bridges){if(!b.broken||b.ford)continue;const d=Math.hypot(b.x-coach.x,b.z-coach.z);
     if(d<34&&((b.x-coach.x)*fx+(b.z-coach.z)*fz)>0.3*d&&r.slice(AP.ri,AP.ri+6).some(p=>Math.hypot(p[0]-b.x,p[1]-b.z)<30)){AP.ask=b;toast('THE BRIDGE IS OUT. REPAIR IT OR FORD THE CREEK?','bad');say('d','bridge',{cd:0});}}
   if(repairB)return{thr:-2,steer:0}; // stay put while the bridge is being repaired
+  if(AP.cross){ // just repaired: back up in line with the bridge, then drive straight over it
+    const c=AP.cross,b=c.b,[u,cc]=creekLocal(b,coach.x,coach.z),face=Math.atan2(-b.ux*c.s,-b.uz*c.s),da=angDiff(coach.a,face);
+    const pt=ut=>[b.x+b.ux*ut,b.z+b.uz*ut];
+    if(c.stage==='back'){c.t-=dt;if(Math.abs(u)>24||c.t<=0||b.broken)c.stage='go';
+      else{const [bx,bz]=pt(c.s*30),back=angDiff(coach.a+Math.PI,Math.atan2(bx-coach.x,bz-coach.z));return{thr:-1,steer:clamp(-back*2.2,-1,1)};}}
+    if(b.broken||u*c.s<-16){AP.cross=null;}
+    else{const ut=u-c.s*Math.max(10,Math.abs(coach.v)*0.8),[tx,tz]=pt(ut),d2=angDiff(coach.a,Math.atan2(tx-coach.x,tz-coach.z));return{thr:Math.abs(d2)>0.8?0.4:1,steer:clamp(d2*2.4,-1,1)};}
+  }
   if(AP.ask){if(!AP.ask.broken)AP.ask=null;else return{thr:-2,steer:0};}
   // a fallen log or rockslide on the road ahead with no way around: stop and let the player clear it
   if(!AP.block){const blk=findBlock(r);if(blk&&!canDetour(blk)){AP.block=blk;announceBlock(blk);}}
@@ -1971,6 +2002,7 @@ function finishRepair(b){
   b.broken=false;b.fixed=true;b.breakAt=gameMin+(2+R()*3)*1440;buildBridge(b); // holds 2-5 game days, then the creek may take it again
   const pay=fixPay();money+=pay;SFX.cash();toast('BRIDGE REPAIRED! COUNTY PAYS $'+pay,'good');say('d','repaired',{cd:0});
   for(let k=0;k<20;k++)puff(b.x+(R()-0.5)*8,b.deckY+0.5,b.z+(R()-0.5)*8,0xb08a5a,2,6,6,0.8,12);save();
+  if(AP.dest){const[u]=creekLocal(b,coach.x,coach.z);if(Math.abs(u)>4){AP.ask=null;AP.cross={b,s:Math.sign(u),stage:'back',t:4};sayLater(1.2,'d','x',{cd:0,text:pick(['Back her up, then straight across.','Line \'em up... easy.'])});}}
 }
 function updRepair(dt){
   nearBroken=null;
