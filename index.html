@@ -47,6 +47,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #reserve{color:var(--dim);font-size:8px}
 #hint{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:var(--brass);text-shadow:2px 2px 0 #000;white-space:nowrap;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
+#talkBtn{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:auto;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+body.touch #talkBtn{bottom:calc(282px + env(safe-area-inset-bottom,0px))}
 #bridgeAsk{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:auto}
 #bridgeAsk .btn{white-space:nowrap}
 body.touch #bridgeAsk{bottom:calc(236px + env(safe-area-inset-bottom,0px))}
@@ -135,6 +137,7 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
   </div>
   <div id="br" class="plq"><div id="wname">COLT REVOLVER</div><div id="ammo"></div><div id="reserve"></div></div>
   <div id="hint" hidden></div>
+  <button id="talkBtn" class="btn alt" hidden></button>
   <div id="bridgeAsk" hidden><button id="fixBtn" class="btn" hidden></button><button id="fordBtn" class="btn alt" hidden>FORD THE CREEK</button><button id="rerouteBtn" class="btn alt" hidden>FIND ANOTHER ROAD</button></div>
   <div id="toasts"></div>
   <div id="tut" class="plq" hidden><div class="row" style="justify-content:space-between;gap:12px"><span id="tutStep" style="color:var(--sage)"></span><button class="btn sm alt" id="tutSkip" style="pointer-events:auto">SKIP TUTORIAL</button></div><div id="tutText"></div><div id="tutHint" class="muted"></div></div>
@@ -165,6 +168,7 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
       <div><span>Reload</span><b>R</b></div>
       <div><span>Map with town names</span><b>N / CLICK MINIMAP</b></div>
       <div><span>Wanted posters</span><b>B</b></div>
+      <div><span>Talk to someone nearby</span><b>T</b></div>
       <div><span>Post office</span><b>E</b></div>
       <div><span>At a broken bridge: repair / ford</span><b>F / H</b></div>
       <div><span>Zoom</span><b>WHEEL</b></div>
@@ -204,6 +208,21 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
       <div class="row muted" style="justify-content:center;gap:16px"><span>▲ YOU</span><span style="color:var(--brass)">■ MAIL DESTINATION</span><span style="color:var(--sage)">$ YOUR BUSINESS</span><span style="color:#ff6a5a">✕ OUTLAW SIGHTING</span><span style="color:var(--blood)">■ BRIDGE OUT</span><span style="color:#6aa8e0">■ BRIDGE</span></div>
     </div>
     <div id="wantedPane" hidden><p class="muted" id="wantedNote" style="margin:0 0 10px"></p><div id="wantedGrid"></div></div>
+  </div>
+</div>
+<div id="talk" class="screen" hidden>
+  <div class="card plq" style="padding:18px;max-width:560px">
+    <div class="row" style="gap:14px;align-items:flex-start;flex-wrap:nowrap">
+      <img id="talkImg" alt="" style="width:72px;height:84px;image-rendering:pixelated;border:2px solid #000;background:#d9c08a;flex:none">
+      <div style="display:grid;gap:6px;min-width:0"><h2 id="talkName"></h2><span class="muted" id="talkRole"></span><p class="tag" id="talkText" style="margin:0;color:var(--paper);line-height:1.9"></p><button class="btn sm" id="talkGo" hidden></button></div>
+    </div>
+    <div id="talkOpts" style="display:grid;gap:8px">
+      <button class="btn alt" data-q="news">ANY NEWS?</button>
+      <button class="btn alt" data-q="way">WHICH WAY TO MY NEXT STOP?</button>
+      <button class="btn alt" data-q="about">TELL ME ABOUT THESE PARTS</button>
+      <button class="btn alt" data-q="favor">GOT ANYTHING FOR ME?</button>
+      <button class="btn" data-q="bye">GOODBYE [T]</button>
+    </div>
   </div>
 </div>
 <div id="pause" class="screen" hidden>
@@ -345,11 +364,14 @@ const WANTED=[ // all fictional
     for(let k=0;k<3000;k++){
       const ki=Math.floor(hr()*roadLines.length),pts=roadLines[ki];if(pts.length<4)continue;
       const i=1+Math.floor(hr()*(pts.length-3)),p0=pts[i],p1=pts[i+1];const dx=p1[0]-p0[0],dz=p1[1]-p0[1],L=Math.hypot(dx,dz);
-      const nx=-dz/L,nz=dx/L,sd=hr()<0.5?1:-1,off=80+hr()*50,hx=p0[0]+nx*sd*off,hz=p0[1]+nz*sd*off;
-      if(hx<X0+60||hx>X0+XW-60||hz<Z0+60||hz>Z0+ZW-60||trendT(hx,hz)<0.28||nearTown(hx,hz,240)||roadDistAt(hx,hz)<65)continue;
+      const far=w.rank>=4?340+hr()*120:w.rank>=3?260+hr()*120:w.rank>=2?130+hr()*80:80+hr()*50; // tougher outlaws hide deeper in the wilds
+      const nx=-dz/L,nz=dx/L,sd=hr()<0.5?1:-1,off=far,hx=p0[0]+nx*sd*off,hz=p0[1]+nz*sd*off;
+      if(hx<X0+60||hx>X0+XW-60||hz<Z0+60||hz>Z0+ZW-60||trendT(hx,hz)<0.28||nearTown(hx,hz,240)||roadDistAt(hx,hz)<Math.min(65,off*0.75))continue;
       if(Math.abs(hx-riverX(hz))<90||WANTED.some(o=>o.x!==undefined&&Math.hypot(o.x-hx,o.z-hz)<320))continue;
       if(Math.abs(H(hx+10,hz)-H(hx-10,hz))>9||Math.abs(H(hx,hz+10)-H(hx,hz-10))>9)continue;
-      let ok=true;for(let f=0.15;f<=0.9;f+=0.15){if(roadDistAt(p0[0]+(hx-p0[0])*f,p0[1]+(hz-p0[1])*f)<f*off*0.6){ok=false;break;}} // trail can't cross another road
+      let ok=true,ph=H(p0[0],p0[1]);const ns=Math.ceil(off/20);
+      for(let j=1;j<=ns;j++){const f=j/ns,x=p0[0]+(hx-p0[0])*f,z=p0[1]+(hz-p0[1])*f,h=H(x,z);
+        if((f>0.2&&roadDistAt(x,z)<Math.min(40,f*off*0.6))||Math.abs(x-riverX(z))<40||Math.abs(h-ph)>11){ok=false;break;}ph=h;} // drivable: no other road, no river, no cliffs
       if(!ok)continue;
       w.x=hx;w.z=hz;w.h=H(hx,hz);w.road={k:ki,i};w.trail={ax:p0[0],az:p0[1],bx:hx,bz:hz};break;
     }
@@ -899,7 +921,7 @@ function say(who,key,opt){
   let b=bubbles.find(x=>x.who===who);
   if(!b){if(bubbles.length>=4){const o=bubbles.shift();o.el.remove();}
     const el=document.createElement('div');el.className='bub '+(kind==='dep'||kind==='esc'?'dep':kind==='bad'?'bad':kind==='pris'?'pris':'');$('bubbles').appendChild(el);b={el,who};bubbles.push(b);}
-  b.el.innerHTML='<b>'+NAMES[kind]+'</b>';b.el.appendChild(document.createTextNode(text));
+  b.el.innerHTML='<b>'+(kind==='npc'?who.role.r:NAMES[kind])+'</b>';b.el.appendChild(document.createTextNode(text));
   b.life=2.2+text.length*0.05;
 }
 function sayLater(delay,who,key,opt){sayQ.push({t:delay,who,key,opt});}
@@ -907,7 +929,7 @@ function bubblePos(who){
   if(who==='d')return coachG.localToWorld(bubV.set(0.6,7.1,3.2));
   if(who==='g')return coachG.localToWorld(bubV.set(0,8.3,-0.6));
   if(who==='pris')return coachG.localToWorld(bubV.set(-0.8,6.2,0.4));
-  return bubV.set(who.x,H(who.x,who.z)+6.6,who.z);
+  return bubV.set(who.x,H(who.x,who.z)+(who.kind==='npc'?4.4:6.6),who.z);
 }
 function updBubbles(dt){
   for(let i=sayQ.length-1;i>=0;i--){const q=sayQ[i];q.t-=dt;if(q.t<=0){sayQ.splice(i,1);if(typeof q.who==='string'||!q.who.dead)say(q.who,q.key,q.opt);}}
@@ -1155,6 +1177,141 @@ function updDeputies(dt){
     q.phase+=q.v*dt*0.55;const amp=Math.min(0.8,q.v/18);q.legs.forEach((l,k)=>l.rotation.x=Math.sin(q.phase+(k%2?Math.PI:0)+(k>1?Math.PI/2:0))*amp);
   }
 }
+/* ---------- townsfolk and travelers you can talk to ---------- */
+const ROLES=[
+  {r:'MINER',coat:0x6b4a2c,hat:0x5a3a22,road:true,greet:['Howdy, driver.','Mail for me? No? Figures.','Pick broke again. Third one this month.']},
+  {r:'PROSPECTOR',coat:0x8a6a3a,hat:0x3a2a1e,road:true,mule:true,greet:['Careful, she kicks.','Found color in the creek this morning!','Don\'t mind the mule, she\'s friendlier than me.']},
+  {r:'TEAMSTER',coat:0x4a3a2a,hat:0x2a1a10,road:true,greet:['Roads are rough past the creek.','You stage boys make it look easy.']},
+  {r:'SURVEYOR',coat:0x6a7a5a,hat:0xb8a27a,road:true,greet:['Mapping a new road, if the county pays.','Hold still, you\'re in my sightline.']},
+  {r:'DRIFTER',coat:0x7a6a4a,hat:0x5a4a3a,road:true,greet:['Just passing through.','Spare a dime? No? Suit yourself.']},
+  {r:'SHOPKEEPER',coat:0xd8d0c0,hat:0x3a2a1e,greet:['Fine day for business.','Flour\'s forty dollars a barrel. Robbery, I know.']},
+  {r:'GAMBLER',coat:0x1a1a2a,hat:0x111111,greet:['Care for a hand of faro?','Luck\'s a lady, driver.']},
+  {r:'SCHOOLTEACHER',coat:0x3a4a6a,hat:0xc8b48a,woman:true,greet:['Do you ever carry books?','The children ask about the stagecoach every day.']},
+  {r:'BLACKSMITH',coat:0x3a3a3a,hat:0x2a2a2a,greet:['Your wheels sound loose.','Bring her round if a rim cracks.']},
+  {r:'PREACHER',coat:0x111111,hat:0x111111,greet:['Bless your travels, son.','Sunday service at ten.']},
+  {r:'WIDOW',coat:0x2a2a2a,hat:0x2a2a2a,woman:true,greet:['Is there a letter for me today?','Good morning to you.']},
+  {r:'DOCTOR',coat:0x2a2a3a,hat:0x111111,greet:['Anyone hurt on the road?','Boil your water, driver.']},
+  {r:'NEWSPAPERMAN',coat:0x5a5a5a,hat:0x3a3a3a,greet:['Any news from Sacramento?','I\'ll print anything that\'s true. Mostly.']},
+  {r:'COOK',coat:0xd8d0c0,hat:0xe8e0c8,greet:['Beans and bacon at the hotel.','You look hungry.']},
+  {r:'BOARDINGHOUSE KEEPER',coat:0x6a3a4a,hat:0x4a2a3a,woman:true,greet:['Rooms are a dollar a night.','No muddy boots in my parlor.']},
+];
+const FN_M=['ABEL','AMOS','CALEB','ELI','HIRAM','JEDEDIAH','LEVI','MOSES','OTIS','SILAS','WILEY','GIDEON','HOMER','JASPER','ZEKE','RUFUS'];
+const FN_F=['ADA','CLARA','ELIZA','HATTIE','LOTTIE','MARTHA','NELL','ROSE','SARAH','TILDA','VIOLA','MAUD'];
+const LN=['BAKER','COOPER','DUNN','FLETCHER','GRAVES','HOLLIS','KEMP','LANCASTER','MERRITT','PIKE','SHAW','TALBOT','WEBB','YATES','ASHBY','BRANDT'];
+const LORE=[
+  'Gold was found at Sutter\'s Mill in Coloma, January of \'48. The whole world came running.',
+  'California became a state in \'50. Took the news six weeks to reach us.',
+  'Half the folks here came round the Horn by ship. The other half crossed Panama and caught the fever.',
+  'Sacramento flooded something awful in the winter of \'50.',
+  'A pan, a pick and a long tom. That\'s all a miner needs. Plus luck.',
+  'They say a man can pan a hundred dollars a day on a good bar. I never met him.',
+  'Wells and Fargo are talking about opening an express office out here.',
+  'Miners write home every month. That\'s what keeps your coach full of letters.',
+];
+const npcs=[];let talkNPC=null,nearNPC=null;
+function makePedestrian(role){
+  const mats=[];const M=c=>lam(c);const g=new THREE.Group();const legs=[];
+  if(role.woman){box(1.1,1.6,1.0,M(role.coat),0,0.8,0,g);} // long skirt
+  else for(const x of[-0.22,0.22]){const pv=new THREE.Group();pv.position.set(x,1.5,0);g.add(pv);box(0.28,1.5,0.3,M(0x3a2a1e),0,-0.75,0,pv);legs.push(pv);}
+  box(0.8,1.2,0.5,M(role.coat),0,2.1,0,g);box(0.22,1.0,0.22,M(role.coat),-0.52,2.1,0,g);box(0.22,1.0,0.22,M(role.coat),0.52,2.1,0,g);
+  box(0.5,0.5,0.5,M(0xd9a27a),0,2.95,0,g);box(1.1,0.1,1.1,M(role.hat),0,3.25,0,g);box(0.55,0.35,0.55,M(role.hat),0,3.45,0,g);
+  if(role.mule){const h=makeHorse(lam,0x7a7068,0x3a3530);h.g.scale.setScalar(0.75);h.g.position.set(1.6,0,-1.2);g.add(h.g);box(1.2,0.6,0.9,M(0x8a6a3a),1.6,2.2,-1.4,g);}
+  scene.add(g);return{g,legs};
+}
+function addNPC(role,x,z,home,path){
+  const woman=!!role.woman;const first=(woman?FN_F:FN_M)[(R()*(woman?FN_F:FN_M).length)|0],last=LN[(R()*LN.length)|0];
+  const m=makePedestrian(role);
+  const n={kind:'npc',label:role.r,role,name:first+' '+last,woman,x,z,a:R()*6.28,v:0,home,path,pi:0,wait:R()*3,phase:0,favor:false,talks:0,id:1000+npcs.length,...m};
+  m.g.position.set(x,H(x,z),z);npcs.push(n);return n;
+}
+{ // three townsfolk per town, about 35 travelers on the roads
+  TOWNS.forEach(t=>{for(let i=0;i<3;i++){const role=ROLES[5+((R()*(ROLES.length-5))|0)];for(let k=0;k<20;k++){const a=R()*6.28,d=6+R()*24,x=t.x+Math.sin(a)*d,z=t.z+Math.cos(a)*d;if(!collide(x,z,1.2).hit){addNPC(role,x,z,t,null);break;}}}});
+  let made=0;
+  for(let k=0;k<600&&made<35;k++){
+    const pts=roadLines[(R()*roadLines.length)|0];if(pts.length<5)continue;const i=1+((R()*(pts.length-4))|0);const[a,b]=[pts[i],pts[i+2]];
+    if(nearTown(a[0],a[1],150)||nearTown(b[0],b[1],150))continue;
+    const role=ROLES[(R()*5)|0];const side=R()<0.5?1:-1;
+    const path=[pts[i],pts[i+1],pts[i+2]].map(p=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);return[p[0]+(-dz/L)*7.5*side,p[1]+(dx/L)*7.5*side];});
+    if(path.some(p=>collide(p[0],p[1],1).hit))continue;
+    addNPC(role,path[0][0],path[0][1],null,path);made++;
+  }
+}
+function updNPCs(dt){
+  nearNPC=null;let nd=26;
+  for(const n of npcs){
+    const dc=Math.hypot(n.x-coach.x,n.z-coach.z);n.g.visible=dc<650;if(dc>420)continue;
+    if(n===talkNPC){n.a=turnTo(n.a,Math.atan2(coach.x-n.x,coach.z-n.z),4*dt);n.v=0;}
+    else if(n.wait>0){n.wait-=dt;n.v=0;}
+    else{
+      let tx,tz;
+      if(n.path){const p=n.path[n.pi];tx=p[0];tz=p[1];if(Math.hypot(tx-n.x,tz-n.z)<1.5){n.pi+=n.dir||1;if(n.pi>=n.path.length||n.pi<0){n.dir=-(n.dir||1);n.pi=clamp(n.pi,0,n.path.length-1);n.wait=2+R()*4;}}}
+      else{if(!n.tgt||Math.hypot(n.tgt[0]-n.x,n.tgt[1]-n.z)<1.2){n.wait=1+R()*5;for(let k=0;k<10;k++){const a=R()*6.28,d=5+R()*26,x=n.home.x+Math.sin(a)*d,z=n.home.z+Math.cos(a)*d;if(!collide(x,z,1.2).hit){n.tgt=[x,z];break;}}continue;}tx=n.tgt[0];tz=n.tgt[1];}
+      n.a=turnTo(n.a,Math.atan2(tx-n.x,tz-n.z),3*dt);n.v=1.6;
+      const nx=n.x+Math.sin(n.a)*n.v*dt,nz=n.z+Math.cos(n.a)*n.v*dt;if(!collide(nx,nz,0.6).hit){n.x=nx;n.z=nz;}else{n.tgt=null;n.wait=0.5;}
+    }
+    if(dc<5){const ax=n.x-coach.x,az=n.z-coach.z,l=Math.hypot(ax,az)||1;n.x=coach.x+ax/l*5;n.z=coach.z+az/l*5;} // step out of the coach's way
+    n.g.position.set(n.x,H(n.x,n.z),n.z);n.g.rotation.y=n.a;
+    n.phase+=n.v*dt*3;n.legs.forEach((l,k)=>l.rotation.x=Math.sin(n.phase+k*Math.PI)*(n.v>0?0.5:0));
+    if(dc<nd&&!attackActive()){nd=dc;nearNPC=n;}
+    if(dc<22&&Math.abs(coach.v)>4&&!n.hailed){n.hailed=true;say(n,'x',{cd:6,chance:0.5,text:pick(n.role.greet)});}
+    if(dc>60)n.hailed=false;
+  }
+  const btn=$('talkBtn');const want=nearNPC&&state==='play'&&Math.abs(coach.v)<16?(isTouch?'':'[T] ')+'TALK TO '+nearNPC.name:'';
+  if(btn.textContent!==want){btn.textContent=want;btn.hidden=!want;}
+}
+/* conversation */
+const WINDS=['NORTH','NORTHEAST','EAST','SOUTHEAST','SOUTH','SOUTHWEST','WEST','NORTHWEST'];
+function windTo(x,z){const a=Math.atan2(x-coach.x,-(z-coach.z));return WINDS[((Math.round(a/(Math.PI/4))%8)+8)%8];} // z grows south on this map
+function nearestTownTo(x,z,skip){let b=null,bd=1e9;TOWNS.forEach(t=>{if(t===skip)return;const d=Math.hypot(t.x-x,t.z-z);if(d<bd){bd=d;b=t;}});return b;}
+function rumor(n){
+  const here=curTown||nearestTownTo(coach.x,coach.z);const opts=[];
+  const br=bridges.filter(b=>b.broken).sort((a,b)=>Math.hypot(a.x-coach.x,a.z-coach.z)-Math.hypot(b.x-coach.x,b.z-coach.z))[0];
+  if(br)opts.push('High water took the bridge near '+nearestTownTo(br.x,br.z).name+'. The county pays good money to fix it.');
+  const wo=WANTED.filter(w=>wantedOpen(w));if(wo.length){const w=pick(wo);opts.push('Folks say '+w.name+' is holed up in the hills near '+nearestTownTo(w.x,w.z).name+'. $'+w.bounty+' on '+(w.woman?'her':'that')+' head.');}
+  const sl=slides.filter(s=>s.rocks.some(k=>!k.gone));if(sl.length){const s2=pick(sl);opts.push('Rocks came down on the road near '+nearestTownTo(s2.x,s2.z).name+'. Bring dynamite.');}
+  const lg=logs.filter(l=>!l.dead);if(lg.length){const l=pick(lg);opts.push('A big pine fell across the road near '+nearestTownTo(l.x,l.z).name+'.'+(l.ambush?' Feels like a trap, if you ask me.':''));}
+  opts.push(dayF<0.4?'Wolves are bold tonight. Keep the lantern lit.':'Wolves come out after dark. Don\'t linger on the road.');
+  opts.push('Grizzlies come down to the creeks up in the high country.');
+  const bz=Object.keys(inv).filter(k=>inv[k].lvl);opts.push(bz.length?'Heard the '+BIZ[bz[0]][0]+' in '+bz[0]+' is turning a fine profit.':'The '+BIZ[here.name][0]+' in '+here.name+' could use an investor.');
+  opts.push('Road agents have been watching the stages that carry gold dust.');
+  return pick(opts);
+}
+function directionsAnswer(n){
+  const t=nextDelivery()||nearestTownTo(coach.x,coach.z,curTown);
+  const r=planRoute(t);const mi=r?Math.max(1,Math.round(polyLen(r)*MI)):Math.round(Math.hypot(t.x-coach.x,t.z-coach.z)*MI);
+  talkDest=t;return t.name+'? Head '+windTo(t.x,t.z).toLowerCase()+' on the road, about '+mi+' mile'+(mi>1?'s':'')+'.';
+}
+function aboutAnswer(n){
+  if(Math.random()<0.5)return pick(LORE);
+  if(curTown)return curTown.blurb+' The '+BIZ[curTown.name][0]+' here does steady trade.';
+  let k=-1,bd=1e9;roadLines.forEach((pts,i)=>pts.forEach(p=>{const d=Math.hypot(p[0]-coach.x,p[1]-coach.z);if(d<bd){bd=d;k=i;}}));
+  return 'This road runs between '+EDGES[k][0]+' and '+EDGES[k][1]+'. '+pick(LORE);
+}
+function favorAnswer(n){
+  if(n.favor)return 'I\'ve nothing more for you today, friend.';
+  n.favor=true;const r=Math.random();
+  if(r<0.45&&slotsUsed()<cap()){const t=nearestTownTo(coach.x+R()*900-450,coach.z+R()*900-450,curTown);const pay=20+((R()*30)|0);
+    cargo.push({id:++cargoId,to:t.name,type:'PERSONAL LETTER',gold:false,escort:0,slots:1,pay,deadline:gameMin+2*1440});if(!AP.dest)setCourse(t,true);SFX.coin();
+    return 'Would you carry this to my '+pick(['brother','sister','cousin','sweetheart','old partner'])+' in '+t.name+'? Here\'s $'+pay+' when it gets there.';}
+  if(r<0.7){W.revolver.res+=6;SFX.reload();return 'Here, I\'ve got spare cartridges. Take six. You need them more than me.';}
+  if(r<0.9){const m=mines.reduce((a,b)=>Math.hypot(b.x-coach.x,b.z-coach.z)<Math.hypot(a.x-coach.x,a.z-coach.z)?b:a,mines[0]);
+    const nug=nuggets[(R()*nuggets.length)|0];const a=R()*6.28;nug.x=m.x+Math.sin(a)*18;nug.z=m.z+Math.cos(a)*18;nug.y=H(nug.x,nug.z)+1.3;nug.m.position.set(nug.x,nug.y,nug.z);
+    return 'Between you and me: there\'s gold lying loose by the old mine '+windTo(m.x,m.z).toLowerCase()+' of here, about '+Math.max(1,Math.round(Math.hypot(m.x-coach.x,m.z-coach.z)*MI))+' miles.';}
+  const g=5+((R()*10)|0);money+=g;SFX.coin();return 'You look like you could use a meal. Take $'+g+'.';
+}
+let talkDest=null;
+function openTalk(n){
+  if(!n||state!=='play')return;talkNPC=n;n.talks++;coach.v=0;unlockMouse();state='talk';talkDest=null;
+  $('talk').hidden=false;$('xh').hidden=true;$('talkImg').src=n.img||(n.img=portrait({id:n.id,woman:n.woman}));$('talkName').textContent=n.name;$('talkRole').textContent=n.role.r+(n.home?' · '+n.home.name.toUpperCase():' · ON THE ROAD');
+  talkSay(n.talks>1?pick(['Back again, driver?','Well, hello again.','What else can I tell you?']):pick(n.role.greet)+' '+(dayF<0.4?'Late to be out, isn\'t it?':'What can I do for you?'));
+  setTimeout(()=>{const b=document.querySelector('#talkOpts button');if(b)b.focus();},0);
+}
+function talkSay(t){$('talkText').textContent=t;$('talkGo').hidden=!talkDest;if(talkDest)$('talkGo').textContent='SET COURSE FOR '+talkDest.name.toUpperCase();}
+function closeTalk(){if(state!=='talk')return;$('talk').hidden=true;state='play';talkNPC=null;$('xh').hidden=false;}
+$('talkOpts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!talkNPC)return;const q=b.dataset.q;talkDest=null;
+  if(q==='news')talkSay(rumor(talkNPC));else if(q==='way')talkSay(directionsAnswer(talkNPC));else if(q==='about')talkSay(aboutAnswer(talkNPC));else if(q==='favor')talkSay(favorAnswer(talkNPC));else closeTalk();});
+$('talkGo').addEventListener('click',()=>{const t=talkDest;closeTalk();if(t)setCourse(t);});
+$('talkBtn').addEventListener('click',e=>{e.preventDefault();openTalk(nearNPC);});
 const MAILT=[{n:'LETTERS',m:1,w:3},{n:'NEWSPAPERS',m:0.85,w:2,fast:true},{n:'PARCEL',m:1.3,w:2},{n:'REGISTERED MAIL',m:1.7,w:1},{n:'GOLD DUST',m:2.6,w:1,gold:true},
   {n:'BANK MONEY',m:3.4,w:0.8,gold:true,escort:2},{n:'IRON SAFE',m:3.9,w:0.6,gold:true,escort:2,slots:2},{n:'PRISONER',m:4.4,w:0.6,gold:true,escort:2,prisoner:true}];
 const slotsUsed=()=>cargo.reduce((a,c)=>a+(c.slots||1),0);
@@ -1282,11 +1439,13 @@ addEventListener('keydown',e=>{
     if(k==='tab'){e.preventDefault();cycleTarget();}
     if(k==='n'){openMap();return;}
     if(k==='b'){openMap('wanted');return;}
+    if(k==='t'&&nearNPC&&Math.abs(coach.v)<16){openTalk(nearNPC);return;}
     if(k==='f')startRepair();
     if(k==='p'||k==='escape')setPause(true);if(k===' ')mouse.down=true;
   }else if(state==='panel'&&(k==='e'||k==='escape'))closePO();
   else if(state==='paused'&&(k==='p'||k==='escape'))setPause(false);
   else if(state==='map'&&(k==='n'||k==='b'||k==='escape'))closeMap();
+  else if(state==='talk'&&(k==='t'||k==='escape'))closeTalk();
   if(k==='m'){AU.musicOn=!AU.musicOn;toast(AU.musicOn?'MUSIC ON':'MUSIC OFF');}
 });
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();K[k]=false;if(e.key==='Shift')K.shift=false;if(k===' ')mouse.down=false;});
@@ -1562,7 +1721,7 @@ function planRoute(dest){
     if(bb===null||bb>best.i)tryFrom(a,toA,polyLen(toA)+bd);if(bb===null||bb<best.i)tryFrom(b,toB,polyLen(toB)+bd);
     if(dest.road&&dest.road.k===best.k){const lo=Math.min(best.i,dest.road.i),hi=Math.max(best.i,dest.road.i);let seg=pts.slice(lo,hi+1);if(best.i>dest.road.i)seg=seg.reverse();const c=polyLen(seg)+bd;if(c<cost){cost=c;route=seg;}}
   }
-  if(route&&dest.road){const t=dest.trail;for(let f=0.25;f<=1.001;f+=0.25)route.push([t.ax+(t.bx-t.ax)*f,t.az+(t.bz-t.az)*f]);} // up the trail
+  if(route&&dest.road){const t=dest.trail,n=Math.max(4,Math.ceil(Math.hypot(t.bx-t.ax,t.bz-t.az)/35));for(let j=1;j<=n;j++){const f=j/n;route.push([t.ax+(t.bx-t.ax)*f,t.az+(t.bz-t.az)*f]);}} // up the trail
   return route;
 }
 const AP={dest:null,route:null,ri:0,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,ask:null,block:null,banned:null,bannedAt:null,revCount:0,revT:0};
@@ -1930,7 +2089,7 @@ function loop(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;clock+=dt;frame++;
   if(state==='play'){
     playTime+=dt;gameMin+=dt*3;
-    updCoach(dt);updObstacles();updHideouts();updWashouts(dt);updRepair(dt);computeAim();updWeapons(dt);updEnemies(dt);updDeputies(dt);updNuggets(dt,clock);updTowns(dt);
+    updCoach(dt);updObstacles();updHideouts();updWashouts(dt);updRepair(dt);computeAim();updWeapons(dt);updEnemies(dt);updDeputies(dt);updNPCs(dt);updNuggets(dt,clock);updTowns(dt);
     updChatter(dt);updBubbles(dt);updCalm(dt);spawnT-=dt;if(spawnT<=0){spawnT=2.5;trySpawn();}
     updHUD();music();
   }
