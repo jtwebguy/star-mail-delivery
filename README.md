@@ -14,7 +14,8 @@ The coach drives itself: pick a destination and it follows the roads there.
 
 | Action | Keys |
 | --- | --- |
-| Set course (pick a town on the map) | N / click the minimap |
+| Set course (pick a town or outlaw sighting on the map) | N / click the minimap |
+| Wanted posters | B |
 | Head for the next delivery | Enter |
 | Hold / move on | X |
 | Brake | S |
@@ -36,6 +37,7 @@ Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/R
 ## Features
 
 - Tutorial: a short guided first run (post office, taking mail, setting off, looking around, shooting, the map, the bars). Skippable, and replayable from the title screen
+- Wanted outlaws: 10 outlaws with pixel-art posters, bounties from $250 to $2,500 and gangs of 2 to 8. As your rank grows their sightings appear on the map; click one and the coach drives the roads and up a forest trail to the hideout, where the outlaw and gang ride out. Down the outlaw to capture them and collect the bounty. The WANTED tab beside the map shows every poster, grayed out until captured
 - Autopilot: the coach plans the shortest road route to the town you choose, steers around logs, rocks and barricades, and stops on arrival. If a fallen log or rockslide leaves no way around, it stops short, locks the crosshair onto the obstacle so you can shoot the log or blast the rocks, or offers to find another road. At a washed-out bridge it stops and asks whether to repair it for pay or ford the creek
 - Camera: moving the mouse swings the view around the coach (cursor in the middle = behind it, at the edges = all the way round; up and down raise and lower it). The camera moves in when a building is in the way
 - Auto-aim: your guns lock onto the nearest enemy in range (or, when it's safe, a fallen log or rockslide nearby); just click to fire, Tab to switch target

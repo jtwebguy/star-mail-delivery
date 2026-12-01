@@ -54,6 +54,16 @@ body.touch #bridgeAsk{bottom:calc(236px + env(safe-area-inset-bottom,0px))}
 #tut{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(520px,calc(100vw - 32px));display:grid;gap:6px;z-index:2;border-color:var(--brass)}
 #tutText{color:var(--paper);line-height:1.8}
 @media (max-width:640px){#tut{top:calc(150px + env(safe-area-inset-top,0px))}}
+.tab{background:var(--wood2);color:var(--paper);box-shadow:inset -3px -3px 0 #3a2212,3px 3px 0 #000}.tab.on{background:var(--brass);color:#1a0f08}
+#wantedPane{width:min(900px,calc(100vw - 64px));max-height:calc(100vh - 150px);overflow:auto}
+#wantedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.wcard{background:#e9d6a4;color:#2a1a10;padding:10px;display:grid;gap:6px;justify-items:center;text-align:center;font-size:7px;line-height:1.7;box-shadow:3px 3px 0 #000;position:relative}
+.wcard h4{margin:0;font-size:9px;font-weight:normal;letter-spacing:1px;color:#5a1a10}
+.wcard img{width:96px;height:112px;image-rendering:pixelated;border:2px solid #2a1a10;background:#d9c08a}
+.wcard .bty{font-size:9px;color:#2a1a10}
+.wcard.out{filter:grayscale(1) brightness(.78);opacity:.72}
+.wcard .stamp{position:absolute;top:58px;left:50%;transform:translateX(-50%) rotate(-14deg);border:3px solid #b8332a;color:#b8332a;padding:3px 6px;font-size:10px;background:rgba(233,214,164,.6)}
+.wcard .btn{font-size:7px;padding:6px 8px}
 .bub{position:fixed;left:0;top:0;max-width:190px;padding:5px 7px;background:rgba(243,226,179,0.72);color:#1a0f08;border:2px solid rgba(0,0,0,0.55);box-shadow:2px 2px 0 #0004;font-size:8px;line-height:1.5;pointer-events:none;white-space:normal;text-align:center;animation:bin .18s steps(2)}
 .bub::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-5px;border:5px solid transparent;border-top-color:rgba(0,0,0,0.55);border-bottom:0}
 .bub.dep{background:rgba(215,230,247,0.72)}.bub.bad{background:rgba(243,201,184,0.72)}.bub.pris{background:rgba(217,210,195,0.72)}
@@ -154,6 +164,7 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
       <div><span>Revolver / shotgun / dynamite</span><b>1 / 2 / 3 / Q</b></div>
       <div><span>Reload</span><b>R</b></div>
       <div><span>Map with town names</span><b>N / CLICK MINIMAP</b></div>
+      <div><span>Wanted posters</span><b>B</b></div>
       <div><span>Post office</span><b>E</b></div>
       <div><span>At a broken bridge: repair / ford</span><b>F / H</b></div>
       <div><span>Zoom</span><b>WHEEL</b></div>
@@ -186,9 +197,13 @@ body.touch #hint{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 
 <div id="bigmap" class="screen" hidden>
   <div class="plq" style="display:grid;gap:10px;justify-items:center;padding:12px;max-width:100%">
-    <div class="row" style="justify-content:space-between;width:100%"><h2>CLICK A TOWN TO SET COURSE</h2><button class="btn sm" id="closeMap">CLOSE [N]</button></div>
-    <canvas id="bigc" style="image-rendering:pixelated;max-width:100%;height:auto;display:block;background:var(--wood)"></canvas>
-    <div class="row muted" style="justify-content:center;gap:16px"><span>▲ YOU</span><span style="color:var(--brass)">■ MAIL DESTINATION</span><span style="color:var(--sage)">$ YOUR BUSINESS</span><span style="color:var(--blood)">■ BRIDGE OUT</span><span style="color:#6aa8e0">■ BRIDGE</span></div>
+    <div class="row" style="justify-content:space-between;width:100%"><div class="row" role="tablist"><button class="btn sm tab on" id="tabMap" role="tab">MAP</button><button class="btn sm tab" id="tabWanted" role="tab">WANTED</button></div><button class="btn sm" id="closeMap">CLOSE [N]</button></div>
+    <div id="mapPane" style="display:grid;gap:10px;justify-items:center">
+      <p class="muted" style="margin:0">CLICK A TOWN OR A SIGHTING TO SET COURSE</p>
+      <canvas id="bigc" style="image-rendering:pixelated;max-width:100%;height:auto;display:block;background:var(--wood)"></canvas>
+      <div class="row muted" style="justify-content:center;gap:16px"><span>▲ YOU</span><span style="color:var(--brass)">■ MAIL DESTINATION</span><span style="color:var(--sage)">$ YOUR BUSINESS</span><span style="color:#ff6a5a">✕ OUTLAW SIGHTING</span><span style="color:var(--blood)">■ BRIDGE OUT</span><span style="color:#6aa8e0">■ BRIDGE</span></div>
+    </div>
+    <div id="wantedPane" hidden><p class="muted" id="wantedNote" style="margin:0 0 10px"></p><div id="wantedGrid"></div></div>
   </div>
 </div>
 <div id="pause" class="screen" hidden>
@@ -311,6 +326,37 @@ function H(x,z){
 function RD(x,z){const ix=clamp(Math.round((x-X0)/CELL),0,NX-1),iz=clamp(Math.round((z-Z0)/CELL),0,NZ-1);return roadD[iz*NX+ix];}
 function nearTown(x,z,r){for(const t of TOWNS){if(Math.hypot(x-t.x,z-t.z)<r)return t;}return null;}
 
+/* ---------- wanted outlaws and their forest hideouts ---------- */
+const WANTED=[ // all fictional
+  {id:0,name:'SILAS MABRY',alias:'"CUTTHROAT"',crime:'Held up the Coloma stage twice.',bounty:250,gang:2,rank:0,woman:false},
+  {id:1,name:'EZRA KETTLE',alias:'"DUTCH"',crime:'Rustled forty head of mules.',bounty:350,gang:3,rank:0,woman:false},
+  {id:2,name:'IDA CRANE',alias:'"THREE-FINGER"',crime:'Robbed an assay office at gunpoint.',bounty:450,gang:3,rank:1,woman:true},
+  {id:3,name:'THE VARNELL BROTHERS',alias:'',crime:'Burned a ferry and took the fares.',bounty:500,gang:4,rank:1,woman:false},
+  {id:4,name:'TOBIAS ROOK',alias:'THE CARD SHARP',crime:'Cheated, then shot, a judge\'s nephew.',bounty:600,gang:4,rank:2,woman:false},
+  {id:5,name:'JACK HALDANE',alias:'"WHISKEY JACK"',crime:'Stole a payroll wagon outside Jackson.',bounty:750,gang:5,rank:2,woman:false},
+  {id:6,name:'MERCY CALLOWAY',alias:'',crime:'Led raids on three mining camps.',bounty:900,gang:5,rank:3,woman:true},
+  {id:7,name:'THE GRAYBILL GANG',alias:'',crime:'Ambushed the Sonora mail. Twice.',bounty:1200,gang:7,rank:3,woman:false},
+  {id:8,name:'AMOS THORNE',alias:'"PREACHER"',crime:'Sermons by day, stagecoaches by night.',bounty:1500,gang:6,rank:4,woman:false},
+  {id:9,name:'NED CORRIGAN',alias:'"BLACK NED"',crime:'Boss of every road agent in the Lode.',bounty:2500,gang:8,rank:4,woman:false},
+];
+{
+  let hs=4242;const hr=()=>{hs=(hs*16807)%2147483647;return(hs-1)/2147483646;};
+  for(const w of WANTED){
+    for(let k=0;k<3000;k++){
+      const ki=Math.floor(hr()*roadLines.length),pts=roadLines[ki];if(pts.length<4)continue;
+      const i=1+Math.floor(hr()*(pts.length-3)),p0=pts[i],p1=pts[i+1];const dx=p1[0]-p0[0],dz=p1[1]-p0[1],L=Math.hypot(dx,dz);
+      const nx=-dz/L,nz=dx/L,sd=hr()<0.5?1:-1,off=80+hr()*50,hx=p0[0]+nx*sd*off,hz=p0[1]+nz*sd*off;
+      if(hx<X0+60||hx>X0+XW-60||hz<Z0+60||hz>Z0+ZW-60||trendT(hx,hz)<0.28||nearTown(hx,hz,240)||roadDistAt(hx,hz)<65)continue;
+      if(Math.abs(hx-riverX(hz))<90||WANTED.some(o=>o.x!==undefined&&Math.hypot(o.x-hx,o.z-hz)<320))continue;
+      if(Math.abs(H(hx+10,hz)-H(hx-10,hz))>9||Math.abs(H(hx,hz+10)-H(hx,hz-10))>9)continue;
+      let ok=true;for(let f=0.15;f<=0.9;f+=0.15){if(roadDistAt(p0[0]+(hx-p0[0])*f,p0[1]+(hz-p0[1])*f)<f*off*0.6){ok=false;break;}} // trail can't cross another road
+      if(!ok)continue;
+      w.x=hx;w.z=hz;w.h=H(hx,hz);w.road={k:ki,i};w.trail={ax:p0[0],az:p0[1],bx:hx,bz:hz};break;
+    }
+  }
+}
+function nearHideout(x,z,pad){for(const w of WANTED){if(w.x===undefined)continue;if(Math.hypot(w.x-x,w.z-z)<26+pad||segDist(x,z,w.trail)<8+pad)return true;}return false;}
+
 /* ---------- three setup ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);
@@ -345,6 +391,7 @@ const vcol=new Float32Array(NX*NZ*3);
     if(rv<16)c=PAL.mud;else if(rv<24)c=PAL.sand;
     else if(townF>0.5)c=PAL.town;
     else if(roadD[i]<6.5)c=PAL.road;
+    else if(WANTED.some(w=>w.x!==undefined&&(segDist(x,z,w.trail)<4||Math.hypot(w.x-x,w.z-z)<14)))c=PAL.mud; // outlaw trail and camp clearing
     else if(h>150&&n2>0.3)c=PAL.snow;
     else if(slope>0.75)c=n2>0.5?PAL.rock:PAL.rock2;
     else if(t<0.22)c=n2>0.7?PAL.olive:(n2>0.35?PAL.gold:PAL.gold2);
@@ -409,7 +456,7 @@ const mines=[];
   const pines=[],oaks=[],rocks=[];
   for(let k=0;k<260000&&pines.length<24000;k++){
     const x=X0+20+rnd()*(XW-40),z=Z0+20+rnd()*(ZW-40);
-    if(RD(x,z)<14||Math.abs(x-riverX(z))<32||nearTown(x,z,80)||bridges.some(b=>Math.hypot(b.x-x,b.z-z)<75))continue;
+    if(RD(x,z)<14||Math.abs(x-riverX(z))<32||nearTown(x,z,80)||bridges.some(b=>Math.hypot(b.x-x,b.z-z)<75)||nearHideout(x,z,0))continue;
     const h=H(x,z);if(h>168)continue;const t=trendT(x,z);const den=fbm(x/140,z/140,3);
     if(t>0.28&&den>0.55-0.12*t)pines.push([x,h,z,0.7+rnd()*0.7]);
     else if(t<0.4&&den>0.42&&rnd()<0.05&&oaks.length<3000)oaks.push([x,h,z,0.8+rnd()*0.6]);
@@ -432,7 +479,7 @@ const mines=[];
   for(let k=0;k<4000&&mines.length<60;k++){
     const tw=TOWNS[1+Math.floor(rnd()*(TOWNS.length-1))];const ang=rnd()*Math.PI*2,d=90+rnd()*130;
     const x=tw.x+Math.sin(ang)*d,z=tw.z+Math.cos(ang)*d;
-    if(x<X0+30||x>X0+XW-30||z<Z0+30||z>Z0+ZW-30||RD(x,z)<22||nearTown(x,z,80)||mines.some(m=>Math.hypot(m.x-x,m.z-z)<80))continue;
+    if(x<X0+30||x>X0+XW-30||z<Z0+30||z>Z0+ZW-30||RD(x,z)<22||nearTown(x,z,80)||nearHideout(x,z,20)||mines.some(m=>Math.hypot(m.x-x,m.z-z)<80))continue;
     const h=H(x,z);const g=new THREE.Group();g.position.set(x,h,z);g.rotation.y=rnd()*6.28;
     for(const sx of[-1.6,1.6]){const l=box(0.5,11,0.5,wood,sx,5.5,0,g);l.rotation.z=-sx*0.08;}
     const brace=box(0.4,10,0.4,wood,0,5,-2.6,g);brace.rotation.x=-0.3;
@@ -561,7 +608,7 @@ const logs=[],slides=[];let buildBridge;
 /* ---------- roadside: sporadic split-rail fences and treelines ---------- */
 {
   const posts=[],rails=[],tlPines=[],tlOaks=[];
-  const clearSpot=(x,z,minRoad)=>!(roadDistAt(x,z)<minRoad||nearTown(x,z,95)||Math.abs(x-riverX(z))<40||bridges.some(b=>Math.abs(b.x-x)<45&&Math.abs(b.z-z)<45&&Math.hypot(b.x-x,b.z-z)<45)||logs.some(l=>Math.abs(l.x-x)<25&&Math.abs(l.z-z)<25));
+  const clearSpot=(x,z,minRoad)=>!(nearHideout(x,z,2)||roadDistAt(x,z)<minRoad||nearTown(x,z,95)||Math.abs(x-riverX(z))<40||bridges.some(b=>Math.abs(b.x-x)<45&&Math.abs(b.z-z)<45&&Math.hypot(b.x-x,b.z-z)<45)||logs.some(l=>Math.abs(l.x-x)<25&&Math.abs(l.z-z)<25));
   roadLines.forEach(pts=>{
     const run={fence:[0,0],trees:[0,0]}; // remaining run length per side (left,right)
     let lastPost=[null,null];
@@ -610,6 +657,22 @@ const logs=[],slides=[];let buildBridge;
   inst(trunk,lam(0x4a3322),tlOaks,a=>{pv.set(a[0],a[1]+1.6*a[3],a[2]);sv.set(1.4*a[3],3.2*a[3],1.4*a[3]);e.set(0,0,0);});
   inst(new THREE.IcosahedronGeometry(1,0),lam(0x58702e),tlOaks,a=>{pv.set(a[0],a[1]+5*a[3],a[2]);sv.set(5*a[3],3.4*a[3],5*a[3]);e.set(0,a[0],0);});
   window._roadside={posts:posts.length,rails:rails.length,pines:tlPines.length,oaks:tlOaks.length};
+}
+/* ---------- outlaw camps ---------- */
+{
+  const logW=lam(0x4a3322),roofM=lam(0x3a2a1e),dark=lam(0x1a120c),fire=new THREE.MeshBasicMaterial({color:0xff8a3a}),stone=lam(0x6e675e);
+  for(const w of WANTED){if(w.x===undefined)continue;
+    const g=new THREE.Group();g.position.set(w.x,w.h,w.z);g.rotation.y=Math.atan2(w.trail.ax-w.x,w.trail.az-w.z);scene.add(g);
+    box(7,3.4,5.5,logW,0,1.7,-4,g);for(let y=0.4;y<3.4;y+=0.7)box(7.2,0.12,5.7,dark,0,y,-4,g); // log cabin
+    const rf=new THREE.Mesh(new THREE.CylinderGeometry(4.4,4.4,6.1,3),roofM);rf.rotation.x=-Math.PI/2;rf.rotation.z=Math.PI/2;rf.scale.set(1,0.5,1);rf.position.set(0,4.4,-4);g.add(rf);
+    box(1.4,2.4,0.2,dark,0,1.2,-1.2,g);
+    for(let a=0;a<6.28;a+=0.9)box(0.5,0.4,0.5,stone,Math.cos(a)*1.1,0.2,3+Math.sin(a)*1.1,g); // campfire ring
+    box(0.7,0.7,0.7,fire,0,0.45,3,g);w.fire=g;
+    for(const sx of[-5,5]){const h=makeHorse(lam,0x5a3a22,0x1a120c);h.g.position.set(sx,0,1);h.g.rotation.y=sx>0?-1.4:1.4;g.add(h.g);}
+    box(0.25,1.2,0.25,logW,-6.5,0.6,1,g);box(0.25,1.2,0.25,logW,6.5,0.6,1,g);
+    const lb=labelSprite('HIDEOUT','#ff6a5a',2.6);lb.position.set(w.x,w.h+9,w.z);lb.visible=false;scene.add(lb);w.label=lb;
+    obAdd(w.x+Math.sin(g.rotation.y)*-4,w.z+Math.cos(g.rotation.y)*-4,3.6);
+  }
 }
 function deckAt(x,z){for(const b of bridges){if(Math.abs(x-b.x)>14||Math.abs(z-b.z)>14)continue;const[u,c]=creekLocal(b,x,z);if(Math.abs(c)<4.6&&Math.abs(u)<11.5&&!(b.broken&&Math.abs(u)<3))return b.deckY;}return -999;}
 function inCreek(x,z){for(const b of bridges){if(Math.abs(x-b.x)>70||Math.abs(z-b.z)>70)continue;const[u,c]=creekLocal(b,x,z);if(Math.abs(u)<5&&Math.abs(c)<55)return true;}return false;}
@@ -756,8 +819,8 @@ function applyCoachTier(){
   coach.hp=Math.min(coach.hp,maxHp());
 }
 const SAVEK='starmail1852-v1';
-function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,hired:deputies.filter(q=>!q.dead&&!q.leaving&&q.job==='hired').length,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean)}));}catch(e){}}
-function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??1;inv=s.inv||{};pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
+function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,caught:WANTED.filter(w=>w.captured).map(w=>w.id),hired:deputies.filter(q=>!q.dead&&!q.leaving&&q.job==='hired').length,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean)}));}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??1;inv=s.inv||{};(s.caught||[]).forEach(id=>{if(WANTED[id])WANTED[id].captured=true;});pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
 (s.fixedB||[]).forEach(i=>{const b=bridges[i];if(b&&b.broken){b.broken=false;b.fixed=true;b.breakAt=(s.gameMin||420)+(2+R()*3)*1440;buildBridge(b);}});(s.rocksGone||[]).forEach(id=>{const[i,j]=id.split(':').map(Number);const k=slides[i]&&slides[i].rocks[j];if(k&&!k.gone){k.gone=true;scene.remove(k.m);obClear([k.o]);}});(s.clearedL||[]).forEach(i=>{const l=logs[i];if(l&&!l.dead){l.dead=true;scene.remove(l.g);obClear(l.obs);}});gameMin=s.gameMin||420;return true;}catch(e){return false;}}
 
 /* ---------- HUD helpers ---------- */
@@ -944,7 +1007,7 @@ function trySpawn(){
   else if(r<pR+pW+pB)spawnGroup('bear',1);
 }
 function killEnemy(e){
-  e.dead=true;e.deadT=0;kills++;say('g','kill_'+e.type,{cd:3,chance:0.7});
+  e.dead=true;e.deadT=0;kills++;if(e.boss)captureWanted(e.boss);say('g','kill_'+e.type,{cd:3,chance:0.7});
   let pay=e.bounty;
   if(e.type==='robber'){W.revolver.res+=4;if(R()<0.4)W.shotgun.res+=2;if(bounty){bounty.got++;if(bounty.got>=bounty.need){money+=bounty.reward;toast('BOUNTY PAID: $'+bounty.reward,'good');SFX.cash();bounty=null;bountyLevel++;}}}
   if(e.type==='wolf')SFX.yelp();if(e.type==='bear')SFX.roar();
@@ -955,7 +1018,7 @@ function damageEnemy(e,dmg,dir){
   puff(e.x,H(e.x,e.z)+e.hy,e.z,e.type==='robber'?0x8a1a1a:0x6a1010,6,6,4,0.5,14);SFX.hit();
   if(e.type==='bear'&&e.state!=='hunt')e.state='hunt';
   if(e.hp<=0)killEnemy(e);
-  else if(e.type==='robber'&&e.hp<e.max*0.35&&R()<0.5){e.state='flee';say(e,'robber_flee',{cd:5});}
+  else if(e.type==='robber'&&!e.boss&&e.hp<e.max*0.35&&R()<0.5){e.state='flee';say(e,'robber_flee',{cd:5});}
 }
 function updEnemies(dt){
   const fx=Math.sin(coach.a),fz=Math.cos(coach.a);const safe=nearTown(coach.x,coach.z,70);
@@ -984,7 +1047,7 @@ function updEnemies(dt){
       }
       const guarded=deputies.some(q=>!q.dead&&!q.leaving&&Math.hypot(q.x-coach.x,q.z-coach.z)<25);
       if(slow&&d<9&&!e.stole&&guarded&&!e.warnedG){e.warnedG=true;toast('THE DEPUTIES HOLD THE ROBBERS OFF','info');}
-      if(slow&&d<9&&!e.stole&&!guarded){
+      if(slow&&d<9&&!e.stole&&!guarded&&!e.boss){
         e.stole=true;e.state='flee';
         let gi=cargo.findIndex(c=>c.prisoner);if(gi<0)gi=cargo.findIndex(c=>c.escort);if(gi<0)gi=cargo.findIndex(c=>c.gold);
         if(gi>=0){const c=cargo[gi];cargo.splice(gi,1);toast(c.prisoner?'THE GANG FREED THE PRISONER!':'THEY TOOK THE '+c.type+'!','bad');say(e,c.prisoner?'robber_free':'robber_rob',{cd:0});if(c.escort)dismissDeputies(c.id,'THE DEPUTIES RIDE BACK EMPTY-HANDED');}
@@ -1218,11 +1281,12 @@ addEventListener('keydown',e=>{
     if(k==='h'&&AP.ask)fordCreek();
     if(k==='tab'){e.preventDefault();cycleTarget();}
     if(k==='n'){openMap();return;}
+    if(k==='b'){openMap('wanted');return;}
     if(k==='f')startRepair();
     if(k==='p'||k==='escape')setPause(true);if(k===' ')mouse.down=true;
   }else if(state==='panel'&&(k==='e'||k==='escape'))closePO();
   else if(state==='paused'&&(k==='p'||k==='escape'))setPause(false);
-  else if(state==='map'&&(k==='n'||k==='escape'))closeMap();
+  else if(state==='map'&&(k==='n'||k==='b'||k==='escape'))closeMap();
   if(k==='m'){AU.musicOn=!AU.musicOn;toast(AU.musicOn?'MUSIC ON':'MUSIC OFF');}
 });
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();K[k]=false;if(e.key==='Shift')K.shift=false;if(k===' ')mouse.down=false;});
@@ -1252,6 +1316,39 @@ function buildBigBg(w,h){
   roadLines.forEach(pts=>{x.beginPath();pts.forEach(([wx,wz],i)=>{const px=(wx-X0)/XW*w,py=(wz-Z0)/ZW*h;i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();});
   return c;
 }
+/* ---------- wanted posters ---------- */
+function portrait(w){ // small pixel-art face, different for every outlaw
+  let ps=97+w.id*131;const pr=()=>{ps=(ps*16807)%2147483647;return(ps-1)/2147483646;};const pk=a=>a[(pr()*a.length)|0];
+  const c=document.createElement('canvas');c.width=24;c.height=28;const x=c.getContext('2d');const px=(X,Y,W,H,col)=>{x.fillStyle=col;x.fillRect(X,Y,W,H);};
+  px(0,0,24,28,'#d9c08a');
+  const skin=pk(['#e0a98a','#c98e6a','#a8704e','#8a5a3a']),hair=pk(['#2a1a10','#5a3a22','#8a6a3a','#1a1a1a','#a0522d']),hat=pk(['#1a1a1a','#3a2a1e','#5a3a22','#2c2c3a']);
+  px(5,16,14,12,pk(['#3a2a1e','#4a3a2a','#2a2a3a','#5a2a1a'])); // coat
+  px(10,15,4,4,skin); // neck
+  if(w.woman)px(5,8,14,12,hair); // long hair
+  px(7,7,10,10,skin); // face
+  px(9,10,2,2,'#1a1008');px(13,10,2,2,'#1a1008'); // eyes
+  if(pr()<0.35){px(12,9,4,3,'#1a1008');px(7,9,10,1,'#1a1008');} // eye patch
+  px(11,12,2,2,'#7a4a3a'); // nose
+  if(!w.woman&&pr()<0.65)px(7,13,10,4,hair); else px(10,15,4,1,'#6a2a20'); // beard or mouth
+  if(pr()<0.4)px(8,11,1,4,'#9a3a30'); // scar
+  if(pr()<0.3)px(7,13,10,4,pk(['#a02020','#2a4a8a'])); // bandana
+  px(4,6,16,2,hat);px(7,1,10,6,hat);px(7,5,10,1,'#7a5a3a'); // hat and band
+  return c.toDataURL();
+}
+WANTED.forEach(w=>w.img=portrait(w));
+function renderWanted(){
+  const caught=WANTED.filter(w=>w.captured).length;$('wantedNote').textContent=caught+' OF '+WANTED.length+' CAPTURED. SIGHTINGS SHOW ON THE MAP AS YOUR RANK GROWS.';
+  $('tabWanted').textContent='WANTED '+caught+'/'+WANTED.length;
+  $('wantedGrid').innerHTML=WANTED.map(w=>{
+    const open=wantedOpen(w),near=w.x!==undefined?TOWNS.reduce((a,t)=>Math.hypot(t.x-w.x,t.z-w.z)<Math.hypot(a.x-w.x,a.z-w.z)?t:a,TOWNS[0]).name.toUpperCase():'';
+    const status=w.captured?'<div class="stamp">CAPTURED</div>':open?`<span>SIGHTED NEAR ${near}</span><button class="btn sm" data-hunt="${w.id}">RIDE THERE</button>`:`<span>NO SIGHTINGS YET<br>(${RANKS[w.rank][1]} RANK)</span>`;
+    return `<div class="wcard${w.captured?'':' out'}"><h4>WANTED</h4><img src="${w.img}" alt="Portrait of ${w.name}"><b style="font-weight:normal">${w.name}</b>${w.alias?'<span>'+w.alias+'</span>':''}<span>${w.crime}</span><span class="bty">$${w.bounty} · DEAD OR ALIVE</span><span>GANG OF ${w.gang}</span>${status}</div>`;
+  }).join('');
+}
+function showTab(t){const m=t==='map';$('mapPane').hidden=!m;$('wantedPane').hidden=m;$('tabMap').classList.toggle('on',m);$('tabWanted').classList.toggle('on',!m);if(m)drawBigMap();else renderWanted();}
+$('tabMap').addEventListener('click',e=>{e.stopPropagation();showTab('map');});
+$('tabWanted').addEventListener('click',e=>{e.stopPropagation();showTab('wanted');});
+$('wantedGrid').addEventListener('click',e=>{const b=e.target.closest('[data-hunt]');if(!b)return;const w=WANTED[+b.dataset.hunt];closeMap();setCourse(hideoutDest(w));});
 function drawBigMap(){
   const[w,h]=bigMapSize();if(bigc.width!==w||bigc.height!==h||!bigBg){bigc.width=w;bigc.height=h;bigBg=buildBigBg(w,h);}
   const P=(x,z)=>[(x-X0)/XW*w,(z-Z0)/ZW*h];bctx.drawImage(bigBg,0,0);
@@ -1270,15 +1367,22 @@ function drawBigMap(){
     if(Math.abs(r.y+bh/2-y)>bh){bctx.strokeStyle='rgba(243,226,179,0.6)';bctx.lineWidth=1;bctx.beginPath();bctx.moveTo(x,y);bctx.lineTo(clamp(x,r.x,r.x+bw),r.y+bh/2);bctx.stroke();}
     bctx.fillStyle='rgba(20,12,6,0.82)';bctx.fillRect(r.x,r.y,bw,bh);bctx.fillStyle=isD?'#ffd24a':'#f3e2b3';bctx.fillText(label,r.x+3,r.y+bh/2+1);});
   bctx.fillStyle='#ff4a3a';enemies.forEach(e=>{if(e.dead)return;const[x,y]=P(e.x,e.z);bctx.fillRect(x-2,y-2,4,4);});
+  WANTED.forEach(w=>{if(!wantedOpen(w))return;const[x,y]=P(w.x,w.z); // outlaw sightings
+    bctx.strokeStyle='rgba(255,106,90,0.5)';bctx.lineWidth=1;bctx.beginPath();bctx.arc(x,y,13,0,7);bctx.stroke();
+    bctx.strokeStyle='#000';bctx.lineWidth=4;bctx.beginPath();bctx.moveTo(x-5,y-5);bctx.lineTo(x+5,y+5);bctx.moveTo(x+5,y-5);bctx.lineTo(x-5,y+5);bctx.stroke();
+    bctx.strokeStyle='#ff6a5a';bctx.lineWidth=2;bctx.stroke();
+    const lab=w.name;const tw=bctx.measureText(lab).width;bctx.fillStyle='rgba(20,12,6,0.82)';bctx.fillRect(x-tw/2-3,y+15,tw+6,fs+6);bctx.fillStyle='#ff6a5a';bctx.fillText(lab,x-tw/2,y+15+(fs+6)/2+1);});
   const[x,y]=P(coach.x,coach.z);bctx.save();bctx.translate(x,y);bctx.rotate(-coach.a+Math.PI);bctx.fillStyle='#fff';bctx.strokeStyle='#000';bctx.lineWidth=2;bctx.beginPath();bctx.moveTo(0,-9);bctx.lineTo(6,7);bctx.lineTo(-6,7);bctx.closePath();bctx.stroke();bctx.fill();bctx.restore();
 }
-function openMap(){if(state!=='play')return;unlockMouse();state='map';$('bigmap').hidden=false;$('xh').hidden=true;mouse.down=false;drawBigMap();}
+function openMap(tab){if(state!=='play')return;unlockMouse();state='map';$('bigmap').hidden=false;$('xh').hidden=true;mouse.down=false;renderWanted();showTab(tab||'map');}
 function closeMap(){if(state!=='map')return;$('bigmap').hidden=true;state='play';$('xh').hidden=false;}
 $('mini').addEventListener('click',e=>{e.stopPropagation();openMap();});
 $('closeMap').addEventListener('click',closeMap);
 $('bigmap').addEventListener('click',e=>{if(e.target.id==='bigmap')closeMap();});
 bigc.addEventListener('click',e=>{
   const r=bigc.getBoundingClientRect();const mx=(e.clientX-r.left)*bigc.width/r.width,my=(e.clientY-r.top)*bigc.height/r.height;
+  let hw=null,hd=18;WANTED.forEach(w=>{if(!wantedOpen(w))return;const x=(w.x-X0)/XW*bigc.width,y=(w.z-Z0)/ZW*bigc.height;const d=Math.hypot(x-mx,y-my);if(d<hd){hd=d;hw=w;}});
+  if(hw){closeMap();setCourse(hideoutDest(hw));return;}
   let best=null,bd=22;TOWNS.forEach(t=>{const x=(t.x-X0)/XW*bigc.width,y=(t.z-Z0)/ZW*bigc.height;const d=Math.hypot(x-mx,y-my);if(d<bd){bd=d;best=t;}});
   if(best){closeMap();setCourse(best);}
 });
@@ -1439,10 +1543,15 @@ function townPath(from,to){ // shortest road path between towns
 const polyLen=ps=>{let L=0;for(let i=1;i<ps.length;i++)L+=Math.hypot(ps[i][0]-ps[i-1][0],ps[i][1]-ps[i-1][1]);return L;};
 function planRoute(dest){
   let route=null,cost=Infinity;
+  // a hideout ends at a point on a road (the trailhead), reached from either end of that road
+  const ends=dest.road?(()=>{const{k,i}=dest.road,pts=roadLines[k],[a,b]=EDGES[k];const tA=pts.slice(0,i+1),tB=pts.slice(i).reverse();return[{town:a,tail:tA,L:polyLen(tA)},{town:b,tail:tB,L:polyLen(tB)}];})():[{town:dest.name,tail:[],L:0}];
   const tryFrom=(start,lead,leadLen)=>{
-    if(start===dest.name){if(leadLen<cost){cost=leadLen;route=lead.slice();}return;}
-    const tp=townPath(start,dest.name);if(!tp||leadLen+tp.len>=cost)return;cost=leadLen+tp.len;route=lead.slice();
-    tp.legs.forEach(e=>{const pts=roadLines[e.k];const ps=e.fwd?pts:[...pts].reverse();route.push(...ps.slice(1));});
+    for(const E of ends){
+      let tp={legs:[],len:0};if(start!==E.town){tp=townPath(start,E.town);if(!tp)continue;}
+      const c=leadLen+tp.len+E.L;if(c>=cost)continue;cost=c;route=lead.slice();
+      tp.legs.forEach(e=>{const pts=roadLines[e.k];const ps=e.fwd?pts:[...pts].reverse();route.push(...ps.slice(1));});
+      route.push(...E.tail.slice(1));
+    }
   };
   const t=nearTown(coach.x,coach.z,60);
   if(t)tryFrom(t.name,[[t.x,t.z]],0);
@@ -1451,7 +1560,9 @@ function planRoute(dest){
     const pts=roadLines[best.k],[a,b]=EDGES[best.k];const toA=pts.slice(0,best.i+1).reverse(),toB=pts.slice(best.i);
     const bb=AP.bannedAt&&AP.bannedAt.k===best.k?AP.bannedAt.i:null; // don't lead back through the blocked spot
     if(bb===null||bb>best.i)tryFrom(a,toA,polyLen(toA)+bd);if(bb===null||bb<best.i)tryFrom(b,toB,polyLen(toB)+bd);
+    if(dest.road&&dest.road.k===best.k){const lo=Math.min(best.i,dest.road.i),hi=Math.max(best.i,dest.road.i);let seg=pts.slice(lo,hi+1);if(best.i>dest.road.i)seg=seg.reverse();const c=polyLen(seg)+bd;if(c<cost){cost=c;route=seg;}}
   }
+  if(route&&dest.road){const t=dest.trail;for(let f=0.25;f<=1.001;f+=0.25)route.push([t.ax+(t.bx-t.ax)*f,t.az+(t.bz-t.az)*f]);} // up the trail
   return route;
 }
 const AP={dest:null,route:null,ri:0,avoid:0,avoidT:0,stuck:0,rev:0,hold:false,ask:null,block:null,banned:null,bannedAt:null,revCount:0,revT:0};
@@ -1680,6 +1791,33 @@ function updTutorial(dt){
   if((st.done&&st.done())||(st.wait&&TUT.t>st.wait)){TUT.i++;TUT.t=0;SFX.coin();if(TUT.i>=TSTEPS.length){endTutorial('TUTORIAL COMPLETE');return;}showTut();}
 }
 $('tutSkip').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();endTutorial('TUTORIAL SKIPPED. PRESS N ANY TIME FOR THE MAP');});
+const wantedOpen=w=>!w.captured&&w.x!==undefined&&rankIdx()>=w.rank;
+function hideoutDest(w){return{name:'HIDEOUT: '+w.name,x:w.x,z:w.z,h:w.h,road:w.road,trail:w.trail,wanted:w};}
+function updHideouts(){
+  for(const w of WANTED){
+    if(w.x===undefined)continue;const d=Math.hypot(w.x-coach.x,w.z-coach.z);
+    w.label.visible=d<170&&!w.captured;
+    if(w.captured||!wantedOpen(w))continue;
+    if(w.fight&&(!w.bossE||!enemies.includes(w.bossE))&&!w.captured)w.fight=false; // they got away: they'll be back at camp
+    if(!w.fight&&d<85){
+      w.fight=true;calmT=0;
+      const boss=makeEnemy('robber');boss.boss=w;boss.hp=boss.max=150+w.bounty*0.04;boss.r=2.6;boss.bounty=0;
+      boss.mats.forEach(m=>{if(m.color.getHex()===0x111111)m.color.setHex(0x8a1a1a);});boss.g.scale.setScalar(1.12);
+      const lb=labelSprite(w.name,'#ff6a5a',2.2);lb.position.set(0,8,0);boss.g.add(lb);
+      boss.x=w.x;boss.z=w.z+3;boss.a=Math.atan2(coach.x-boss.x,coach.z-boss.z);boss.slot=Math.PI;boss.slotR=4;enemies.push(boss);w.bossE=boss;
+      for(let i=0;i<w.gang;i++){const e=makeEnemy('robber');const a=i/w.gang*6.28;e.x=w.x+Math.sin(a)*9;e.z=w.z+Math.cos(a)*9;e.a=Math.atan2(coach.x-e.x,coach.z-e.z);
+        e.slot=[Math.PI/2,-Math.PI/2,Math.PI*0.78,-Math.PI*0.78,Math.PI][i%5]+(i>=5?(R()-0.5):0);e.slotR=R()*8+(i>=5?8:0);enemies.push(e);}
+      toast('IT\'S '+w.name+'! TAKE '+(w.woman?'HER':w.gang>3&&/GANG|BROTHERS/.test(w.name)?'THEM':'HIM')+' DEAD OR ALIVE','bad');SFX.enemyShot(20);
+      say(boss,'x',{cd:0,text:pick(['You\'ll never take me alive!','Should\'ve stayed on the road, mailman!','Boys, we got company!'])});sayLater(1.5,'d','x',{cd:0,text:'That\'s our outlaw!'});
+    }
+  }
+}
+function captureWanted(w){
+  w.captured=true;w.fight=false;money+=w.bounty;SFX.cash();
+  toast('CAPTURED '+w.name+'! BOUNTY $'+w.bounty,'good');sayLater(1,'g','x',{cd:0,text:pick(['Sheriff\'s gonna love this.','Dead or alive, and paid in full.','One less poster on the wall.'])});
+  if(AP.dest&&AP.dest.wanted===w)clearCourse();
+  w.label.visible=false;save();
+}
 function updObstacles(){
   const now=performance.now();
   for(const b of bridges)if(b.ford&&Math.hypot(b.x-coach.x,b.z-coach.z)>200)b.ford=false;
@@ -1758,6 +1896,7 @@ function drawMini(){
   TOWNS.forEach(t=>{const[x,y]=m2(t.x,t.z);const isT=cargo.some(c=>c.to===t.name);mctx.fillStyle=t.name===tgt&&blink?'#fff':isT?'#ffd24a':'#2b1a10';mctx.fillRect(x-2,y-2,5,5);});
   bridges.forEach(b=>{const[x,y]=m2(b.x,b.z);mctx.fillStyle=b.broken?'#ff4a3a':'#3a6ea5';mctx.fillRect(x-1,y-1,3,3);});
   drawRoute(mctx,MW,MH,1);
+  mctx.fillStyle='#ff6a5a';WANTED.forEach(w=>{if(!wantedOpen(w))return;const[x,y]=m2(w.x,w.z);mctx.fillRect(x-2,y-2,4,1);mctx.fillRect(x-2,y+1,4,1);mctx.fillRect(x-2,y-1,1,2);mctx.fillRect(x+1,y-1,1,2);});
   mctx.fillStyle='#ff4a3a';enemies.forEach(e=>{if(e.dead)return;const[x,y]=m2(e.x,e.z);mctx.fillRect(x-1,y-1,2,2);});
   mctx.fillStyle='#6aa8ff';deputies.forEach(q=>{const[x,y]=m2(q.x,q.z);mctx.fillRect(x-1,y-1,2,2);});
   const[x,y]=m2(coach.x,coach.z);mctx.save();mctx.translate(x,y);mctx.rotate(-coach.a+Math.PI);mctx.fillStyle='#fff';mctx.beginPath();mctx.moveTo(0,-5);mctx.lineTo(3.5,4);mctx.lineTo(-3.5,4);mctx.closePath();mctx.fill();mctx.strokeStyle='#000';mctx.stroke();mctx.restore();
@@ -1791,7 +1930,7 @@ function loop(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;clock+=dt;frame++;
   if(state==='play'){
     playTime+=dt;gameMin+=dt*3;
-    updCoach(dt);updObstacles();updWashouts(dt);updRepair(dt);computeAim();updWeapons(dt);updEnemies(dt);updDeputies(dt);updNuggets(dt,clock);updTowns(dt);
+    updCoach(dt);updObstacles();updHideouts();updWashouts(dt);updRepair(dt);computeAim();updWeapons(dt);updEnemies(dt);updDeputies(dt);updNuggets(dt,clock);updTowns(dt);
     updChatter(dt);updBubbles(dt);updCalm(dt);spawnT-=dt;if(spawnT<=0){spawnT=2.5;trySpawn();}
     updHUD();music();
   }
@@ -1818,6 +1957,6 @@ function begin(){
 }
 $('startBtn').onclick=begin;
 $('tutBtn').onclick=()=>{try{localStorage.removeItem(SAVEK+'-tut');}catch(_){}placeCoach(TB.Sacramento);begin();};
-$('newBtn').onclick=()=>{try{localStorage.removeItem(SAVEK);}catch(e){}inv={};money=40;deliveries=0;upg={coach:0,oats:0};applyCoachTier();kills=0;bountyLevel=0;W.revolver.res=30;W.shotgun.res=10;W.dynamite.mag=1;gameMin=420;lastRank=0;coach.hp=maxHp();begin();};
+$('newBtn').onclick=()=>{try{localStorage.removeItem(SAVEK);}catch(e){}inv={};WANTED.forEach(w=>{w.captured=false;w.fight=false;});money=40;deliveries=0;upg={coach:0,oats:0};applyCoachTier();kills=0;bountyLevel=0;W.revolver.res=30;W.shotgun.res=10;W.dynamite.mag=1;gameMin=420;lastRank=0;coach.hp=maxHp();begin();};
 requestAnimationFrame(loop);
 </script>
