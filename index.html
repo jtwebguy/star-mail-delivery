@@ -890,8 +890,9 @@ function applyCoachTier(){
   coach.hp=Math.min(coach.hp,maxHp());
 }
 const SAVEK='starmail1852-v1';
-function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,caught:WANTED.filter(w=>w.captured).map(w=>w.id),hired:deputies.filter(q=>!q.dead&&!q.leaving&&q.job==='hired').length,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean)}));}catch(e){}}
-function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??5;inv=s.inv||{};(s.caught||[]).forEach(id=>{if(WANTED[id])WANTED[id].captured=true;});pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
+function save(){try{localStorage.setItem(SAVEK,JSON.stringify({money,deliveries,upg,kills,bountyLevel,res:W.revolver.res,sres:W.shotgun.res,dyn:W.dynamite.mag,inv,caught:WANTED.filter(w=>w.captured).map(w=>w.id),hired:deputies.filter(q=>!q.dead&&!q.leaving&&q.job==='hired').length,gameMin,fat:coach.fat,bridgeState:bridges.map(b=>[b.broken?1:0,b.fixed?1:0,Math.round(b.breakAt||0)]),clearedL:logs.map((l,i)=>l.dead?i:-1).filter(i=>i>=0),rocksGone:slides.flatMap((sl,i)=>sl.rocks.map((k,j)=>k.gone?i+':'+j:null)).filter(Boolean),pos:state==='title'?resume&&resume.pos:[Math.round(coach.x*10)/10,Math.round(coach.z*10)/10,Math.round(coach.a*100)/100],hp:state==='title'?resume&&resume.hp:Math.round(coach.hp),cargo:state==='title'?resume&&resume.cargo:cargo,dest:state==='title'?resume&&resume.dest:AP.dest&&!AP.dest.wanted?AP.dest.name:null}));}catch(e){}}
+let resume=null; // where the coach was when the game was last saved
+function load(){try{const s=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!s)return false;resume={pos:s.pos,hp:s.hp,cargo:s.cargo,dest:s.dest};money=s.money;deliveries=s.deliveries;{const o=s.upg||{};const tri=(k,base)=>base*k*(k+1)/2;const refund=tri(o.team|0,300)+tri(o.iron|0,250)+tri(o.sacks|0,200);upg={coach:o.coach|0,oats:o.oats|0};if(refund){money+=refund;setTimeout(()=>toast('OLD UPGRADES REFUNDED: +$'+refund+'. COACHES NOW COME BY RANK','good'),1500);}}kills=s.kills||0;bountyLevel=s.bountyLevel||0;W.revolver.res=s.res;W.shotgun.res=s.sres;W.dynamite.mag=s.dyn??5;inv=s.inv||{};(s.caught||[]).forEach(id=>{if(WANTED[id])WANTED[id].captured=true;});pendingHired=s.hired|0;coach.fat=s.fat||0;if(s.bridgeState)s.bridgeState.forEach((st,i)=>{const b=bridges[i];if(!b)return;const br=!!st[0];b.fixed=!!st[1];b.breakAt=st[2]||0;if(br!==b.broken){b.broken=br;buildBridge(b);}});
 (s.fixedB||[]).forEach(i=>{const b=bridges[i];if(b&&b.broken){b.broken=false;b.fixed=true;b.breakAt=(s.gameMin||420)+(2+R()*3)*1440;buildBridge(b);}});(s.rocksGone||[]).forEach(id=>{const[i,j]=id.split(':').map(Number);const k=slides[i]&&slides[i].rocks[j];if(k&&!k.gone){k.gone=true;scene.remove(k.m);obClear([k.o]);}});(s.clearedL||[]).forEach(i=>{const l=logs[i];if(l&&!l.dead){l.dead=true;scene.remove(l.g);obClear(l.obs);}});gameMin=s.gameMin||420;return true;}catch(e){return false;}}
 
 /* ---------- HUD helpers ---------- */
@@ -1564,7 +1565,11 @@ let lockHinted=false;
 gl.addEventListener('mousedown',e=>{auInit();if(e.button===0){mouse.down=true;mouse.click=0.2;}if(e.button===2){mouse.rdrag=true;mouse.lx=e.clientX;}});
 addEventListener('mouseup',e=>{if(e.button===0)mouse.down=false;if(e.button===2)mouse.rdrag=false;});
 gl.addEventListener('wheel',e=>{camDist=clamp(camDist+e.deltaY*0.02,14,48);e.preventDefault();},{passive:false});
-addEventListener('blur',()=>{for(const k in K)K[k]=false;mouse.down=false;if(state==='play')setPause(true);});
+addEventListener('blur',()=>{for(const k in K)K[k]=false;mouse.down=false;if(state==='play')setPause(true);if(state!=='title')save();});
+// save whenever the player leaves the game: switching tabs, apps or windows, or closing the page
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state!=='title')save();});
+addEventListener('pagehide',()=>{if(state!=='title')save();});
+setInterval(()=>{if(state==='play')save();},30000); // and a quiet autosave every 30 seconds
 /* ---------- big map ---------- */
 const bigc=$('bigc'),bctx=bigc.getContext('2d');let bigBg=null;
 function bigMapSize(){const maxH=Math.max(260,innerHeight-170),maxW=Math.max(220,innerWidth-60);let h=Math.min(maxH,900),w=h*XW/ZW;if(w>maxW){w=maxW;h=w*ZW/XW;}return[Math.round(w),Math.round(h)];}
@@ -2251,7 +2256,13 @@ function loop(now){
 /* ---------- start ---------- */
 const hadSave=load();lastRank=rankIdx();applyCoachTier();
 if(hadSave){$('startBtn').textContent='CONTINUE CONTRACT';$('newBtn').hidden=false;$('saveNote').textContent='$'+money+' · '+deliveries+' RUNS';}
-placeCoach(TB.Sacramento);coach.hp=maxHp();coach.y=H(coach.x,coach.z);
+placeCoach(TB.Sacramento);coach.hp=maxHp();
+if(hadSave&&resume){ // pick up where the coach was left
+  const p=resume.pos;if(p&&isFinite(p[0])&&isFinite(p[1])&&Math.abs(p[0]-X0-XW/2)<XW/2&&Math.abs(p[1]-Z0-ZW/2)<ZW/2&&!collide(p[0],p[1],2.5).hit){coach.x=p[0];coach.z=p[1];coach.a=p[2]||0;camYaw=coach.a;}
+  if(resume.hp>0)coach.hp=Math.min(maxHp(),resume.hp);
+  if(Array.isArray(resume.cargo)){cargo=resume.cargo.filter(c=>c&&TB[c.to]);cargoId=cargo.reduce((m,c)=>Math.max(m,c.id|0),0);}
+}
+coach.y=H(coach.x,coach.z);
 camera.position.set(coach.x-20,coach.y+20,coach.z-30);
 function begin(){
   auInit();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();
@@ -2259,11 +2270,12 @@ function begin(){
   try{if(localStorage.getItem(SAVEK+'-keys')==='0')$('keys').hidden=true;}catch(e){}
   if(isTouch){document.body.classList.add('touch');$('touch').hidden=false;}$('xh').hidden=false;
   let seen=false;try{seen=localStorage.getItem(SAVEK+'-tut')==='1';}catch(_){}
+  if(resume){cargo.filter(c=>c.escort).forEach(c=>hireDeputies(c));const d=resume.dest&&TB[resume.dest];if(d)setCourse(d,true);resume=null;}
   for(let i=0;i<pendingHired;i++)hireEscort(true);if(pendingHired)toast(pendingHired+' ESCORT RIDER'+(pendingHired>1?'S':'')+' RIDING WITH YOU','info');pendingHired=0;
   if(!seen)startTutorial();else toast('LOAD MAIL AT THE STAR, THEN HIT THE ROAD','info');
 }
 $('startBtn').onclick=begin;
 $('tutBtn').onclick=()=>{try{localStorage.removeItem(SAVEK+'-tut');}catch(_){}placeCoach(TB.Sacramento);begin();};
-$('newBtn').onclick=()=>{try{localStorage.removeItem(SAVEK);}catch(e){}inv={};WANTED.forEach(w=>{w.captured=false;w.fight=false;});money=40;deliveries=0;upg={coach:0,oats:0};applyCoachTier();kills=0;bountyLevel=0;W.revolver.res=30;W.shotgun.res=10;W.dynamite.mag=5;gameMin=420;lastRank=0;coach.hp=maxHp();begin();};
+$('newBtn').onclick=()=>{try{localStorage.removeItem(SAVEK);}catch(e){}inv={};WANTED.forEach(w=>{w.captured=false;w.fight=false;});money=40;deliveries=0;upg={coach:0,oats:0};applyCoachTier();kills=0;bountyLevel=0;W.revolver.res=30;W.shotgun.res=10;W.dynamite.mag=5;gameMin=420;lastRank=0;resume=null;cargo=[];coach.fat=0;placeCoach(TB.Sacramento);coach.y=H(coach.x,coach.z);coach.hp=maxHp();begin();};
 requestAnimationFrame(loop);
 </script>

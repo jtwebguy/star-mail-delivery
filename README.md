@@ -72,4 +72,4 @@ Touch controls appear on phones and tablets (GO sets or holds the course; LEFT/R
 - Investments: buy a stake in each town's business (a sawmill in Coloma, a quartz mill in Grass Valley, a saloon in Sonora...). Up to 3 stakes per town; each earns money every game day, which waits in that town (up to 2 days' worth) and is collected when you arrive
 - Hired escorts: pay $60 at any post office for an escort rider, up to 4 at once. They ride beside the coach, take wild shots at threats and keep robbers from looting, and stay with you between deliveries until shot down or the coach is wrecked. Unlike escort-job deputies they don't slow the coach or draw bigger gangs
 - Store: ammunition, wheelwright repairs, livery rest, fresh relay teams and oats
-- Progress saved in the browser
+- Progress saved in the browser whenever you switch tabs, apps or windows, close the page, or every 30 seconds while driving. Continue picks up where you left off: the coach's spot on the map, its damage, the mail and escorts aboard, and the course you'd set
