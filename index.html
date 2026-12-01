@@ -1453,7 +1453,7 @@ function renderPO(){
   $('jobs').innerHTML=h||'<li><div>NO MORE MAIL TODAY.</div></li>';
   $('sackNote').textContent='MAIL SACKS: '+slotsUsed()+' / '+cap()+(cargo.length?' · ABOARD: '+cargo.map(c=>c.to.toUpperCase()).join(', '):'');
   let s='';
-  SHOP.forEach((it,i)=>{const off=it.off&&it.off();const lk=!off&&it.lock?it.lock():'';const p=it.p();const nm=typeof it.n==='function'?it.n():it.n;s+=`<li><div>${nm}<br><span class="muted">${off?(it.k==='fix'?'COACH IS SOUND':(it.k==='rest'||it.k==='relay')?'THE TEAM IS FRESH':it.k==='coach'?'YOU DRIVE THE BEST':it.k==='dyn'?'YOU CARRY 3, THE MOST':it.k==='escort'?'FOUR RIDERS ALREADY':'BOUGHT'):lk?'<span class="warn">'+lk+'</span>':'$'+p}</span></div><button class="btn sm" data-shop="${i}" ${off||lk||money<p?'disabled':''}>BUY</button></li>`;});
+  SHOP.forEach((it,i)=>{const off=it.off&&it.off();const lk=!off&&it.lock?it.lock():'';const p=it.p();const nm=typeof it.n==='function'?it.n():it.n;s+=`<li><div>${nm}<br><span class="muted">${off?(it.k==='fix'?'COACH IS SOUND':(it.k==='rest'||it.k==='relay')?'THE TEAM IS FRESH':it.k==='coach'?'YOU DRIVE THE BEST':it.k==='dyn'?'YOU CARRY '+W.dynamite.cap+', THE MOST':it.k==='escort'?'FOUR RIDERS ALREADY':'BOUGHT'):lk?'<span class="warn">'+lk+'</span>':'$'+p}</span></div><button class="btn sm" data-shop="${i}" ${off||lk||money<p?'disabled':''}>BUY</button></li>`;});
   $('shop').innerHTML=s;
   renderInvest();
 }
